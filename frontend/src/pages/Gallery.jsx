@@ -6,6 +6,7 @@ import Container from '../components/ui/Container';
 import Button from '../components/ui/Button';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCardCarousel from '../components/ui/MobileCardCarousel';
+import SmoothImage from '../components/ui/SmoothImage';
 import api from '../lib/api';
 import {
   Heart,
@@ -38,198 +39,30 @@ export default function Gallery() {
     { id: 'volunteers', label: 'Volunteers' },
   ];
 
-  // Gallery Photos (Default Initial Curated Moments)
-  const defaultGalleryItems = [
-    {
-      id: 'gal-1',
-      category: 'education',
-      badge: 'EDUCATION',
-      title: 'Classroom Learning Session',
-      description: 'Foundational literacy classes across grassroots centers.',
-      image:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-2',
-      category: 'inclusive',
-      badge: 'INCLUSIVE LEARNING',
-      title: 'Inclusive Study Support',
-      description: 'Tactile Braille study kits and audio-assisted learning.',
-      image:
-        'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-3',
-      category: 'elderly',
-      badge: 'ELDERLY CARE',
-      title: 'Senior Citizen Care Drive',
-      description: 'Nutritional meal packages and healthcare visits.',
-      image:
-        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1516307365426-bea591f05011?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-4',
-      category: 'cleanliness',
-      badge: 'CLEANLINESS DRIVES',
-      title: 'Neighborhood Greening',
-      description: 'Civic waste transformation and community parks.',
-      image:
-        'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-5',
-      category: 'volunteers',
-      badge: 'VOLUNTEERS',
-      title: 'Volunteer Orientation Hub',
-      description: 'Field coordination planning healthy distribution.',
-      image:
-        'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-6',
-      category: 'education',
-      badge: 'EDUCATION',
-      title: 'Art & Creativity Day',
-      description: 'Expressive workshops bringing joy through paints.',
-      image:
-        'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-7',
-      category: 'inclusive',
-      badge: 'INCLUSIVE LEARNING',
-      title: 'Audio & Sensory Assistance',
-      description: 'Digital audiobooks and tactile sensory tools.',
-      image:
-        'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-8',
-      category: 'elderly',
-      badge: 'ELDERLY CARE',
-      title: 'Warm Companionship Circle',
-      description: 'Emotional companionship and elderly tea circles.',
-      image:
-        'https://images.unsplash.com/photo-1516307365426-bea591f05011?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-9',
-      category: 'cleanliness',
-      badge: 'CLEANLINESS DRIVES',
-      title: 'Civic Tree Plantation',
-      description: 'Restoring urban greenery through sapling plantation.',
-      image:
-        'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-10',
-      category: 'volunteers',
-      badge: 'VOLUNTEERS',
-      title: 'Community Nutrition Kitchen',
-      description: 'Daily hot meal preparation for underprivileged youth.',
-      image:
-        'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-11',
-      category: 'education',
-      badge: 'EDUCATION',
-      title: 'STEM Science Workshop',
-      description: 'Hands-on experiments awakening scientific curiosity.',
-      image:
-        'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-12',
-      category: 'elderly',
-      badge: 'ELDERLY CARE',
-      title: 'Elderly Health Checkups',
-      description: 'Routine blood pressure and geriatric screenings.',
-      image:
-        'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-13',
-      category: 'inclusive',
-      badge: 'INCLUSIVE LEARNING',
-      title: 'Braille Literacy Workshop',
-      description: 'Hands-on tactile training helping visually impaired youth excel.',
-      image:
-        'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-14',
-      category: 'cleanliness',
-      badge: 'CLEANLINESS DRIVES',
-      title: 'Urban Waterfront Restoration',
-      description: 'Community volunteers revitalizing riverbanks and civic pathways.',
-      image:
-        'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-15',
-      category: 'volunteers',
-      badge: 'VOLUNTEERS',
-      title: 'Community Relief Operations',
-      description: 'Grassroots volunteer squads mobilizing aid and warm meals.',
-      image:
-        'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      id: 'gal-16',
-      category: 'education',
-      badge: 'EDUCATION',
-      title: 'Digital Literacy Hub',
-      description: 'Foundational computer and digital learning tools for children.',
-      image:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80',
-    },
-  ];
+  // Dynamic Gallery Items from MongoDB
+  const defaultGalleryItems = [];
 
   const [galleryItems, setGalleryItems] = useState(defaultGalleryItems);
+  const [galleryConfig, setGalleryConfig] = useState(null);
 
   useEffect(() => {
-    api.get('/api/gallery')
+    let isMounted = true;
+    api
+      .get('/api/gallery')
       .then((res) => {
-        if (res && res.items && res.items.length > 0) {
+        if (isMounted && res && res.items && res.items.length > 0) {
           const mapped = res.items.map((item) => {
             const rawCat = (item.category || '').toLowerCase();
             let cat = 'education';
             if (rawCat.includes('elder')) cat = 'elderly';
-            else if (rawCat.includes('clean') || rawCat.includes('green') || rawCat.includes('ecolog')) cat = 'cleanliness';
-            else if (rawCat.includes('inclus') || rawCat.includes('visual') || rawCat.includes('braille')) cat = 'inclusive';
+            else if (rawCat.includes('clean') || rawCat.includes('green') || rawCat.includes('ecolog'))
+              cat = 'cleanliness';
+            else if (
+              rawCat.includes('inclus') ||
+              rawCat.includes('visual') ||
+              rawCat.includes('braille')
+            )
+              cat = 'inclusive';
             else if (rawCat.includes('volunt') || rawCat.includes('communit')) cat = 'volunteers';
             return {
               id: item._id,
@@ -241,14 +74,27 @@ export default function Gallery() {
               fallbackImage: item.imageUrl,
             };
           });
-          setGalleryItems([...mapped, ...defaultGalleryItems]);
+          setGalleryItems(mapped);
         }
       })
       .catch(() => null);
+
+    api
+      .get('/api/gallery-config')
+      .then((res) => {
+        if (isMounted && (res?.config || res?.data?.config)) {
+          setGalleryConfig(res.config || res.data.config);
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  // Snapshots From the Field (3 Highlight Cards)
-  const fieldSnapshots = [
+  // Snapshots From the Field (Dynamic from MongoDB pinnedPhotos with fallback)
+  const defaultFieldSnapshots = [
     {
       id: 'snap-1',
       badge: 'EDUCATION INITIATIVE',
@@ -258,9 +104,9 @@ export default function Gallery() {
       description:
         'Equipped over 800 rural primary students with curriculum books, stationery, and learning materials.',
       image:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
       fallbackImage:
-        'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=800&q=80',
+        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
     },
     {
       id: 'snap-2',
@@ -271,9 +117,9 @@ export default function Gallery() {
       description:
         'Weekly companionship routines, medical screenings, and home-delivered nutrition for vulnerable elders.',
       image:
-        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80',
+        'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
       fallbackImage:
-        'https://images.unsplash.com/photo-1516307365426-bea591f05011?auto=format&fit=crop&w=800&q=80',
+        'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
     },
     {
       id: 'snap-3',
@@ -284,11 +130,30 @@ export default function Gallery() {
       description:
         'Revitalizing public parks and riverbanks across neighborhood outposts through weekly clean-ups.',
       image:
-        'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
+        'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
       fallbackImage:
-        'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=800&q=80',
+        'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
     },
   ];
+
+  const dynamicSnapshots =
+    galleryConfig?.pinnedPhotos && galleryConfig.pinnedPhotos.length > 0
+      ? galleryConfig.pinnedPhotos.map((pin, i) => ({
+          id: pin.id || `pin-${i}`,
+          badge: (pin.category || 'MOMENT').toUpperCase(),
+          locationTag: 'FIELD OUTREACH',
+          locationPin: pin.location || 'Verified Activity Outpost',
+          title: pin.title,
+          description:
+            pin.description || 'Grassroots action and verified community support.',
+          image:
+            pin.thumbnail ||
+            pin.imageUrl ||
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          fallbackImage:
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        }))
+      : [];
 
   // Filter items based on activeFilter
   const filteredItems =
@@ -310,14 +175,13 @@ export default function Gallery() {
         <section className="relative overflow-hidden bg-[#1E1E1E]">
           {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
           <div className="absolute inset-0 z-0">
-            <img
-              src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1920&q=80"
+            <SmoothImage
+              src="https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"
               alt="Stories of change"
-              className="w-full h-full object-cover object-center brightness-95 saturate-105"
-              onError={(e) => {
-                e.currentTarget.src =
-                  'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1920&q=80';
-              }}
+              priority={true}
+              fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+              containerClassName="w-full h-full"
+              className="brightness-95 saturate-105"
             />
             {/* Subtle clear gradient scrim - dark on left for text legibility, transparent/light on right to show photo clearly */}
             <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/50 to-black/30" />
@@ -388,14 +252,12 @@ export default function Gallery() {
                   className="group relative rounded-2xl overflow-hidden shadow-sm hover:shadow-lg border border-[#EEEEEE] bg-gray-900 cursor-pointer h-64 sm:h-72 lg:h-[280px] transition-all duration-300 hover:-translate-y-1 w-full"
                 >
                   {/* Photo */}
-                  <img
+                  <SmoothImage
                     src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.src = item.fallbackImage;
-                    }}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    alt={item.alt || item.title || 'ZINMATT Gallery Moment'}
+                    fallbackSrc={item.fallbackImage || "https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"}
+                    containerClassName="w-full h-full"
+                    className="transition-transform duration-500 group-hover:scale-105"
                   />
 
                   {/* Dark Gradient Overlay */}
@@ -465,7 +327,7 @@ export default function Gallery() {
 
             {/* 3-Column Highlight Cards Grid */}
             <MobileCardCarousel
-              items={fieldSnapshots}
+              items={dynamicSnapshots}
               desktopGridClassName="hidden md:grid md:grid-cols-3 gap-6 sm:gap-8 max-w-6xl mx-auto w-full"
               renderItem={(card) => (
                 <div
@@ -473,14 +335,12 @@ export default function Gallery() {
                   className="relative rounded-2xl overflow-hidden shadow-md group h-[360px] sm:h-[400px] border border-[#EEEEEE] bg-gray-900 transition-all duration-300 hover:-translate-y-1 w-full"
                 >
                   {/* Full-bleed Photo */}
-                  <img
+                  <SmoothImage
                     src={card.image}
-                    alt={card.title}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.src = card.fallbackImage;
-                    }}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    alt={card.title || 'Snapshot photo'}
+                    fallbackSrc={card.fallbackImage || "https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"}
+                    containerClassName="w-full h-full"
+                    className="transition-transform duration-500 group-hover:scale-105"
                   />
 
                   {/* Dark Bottom Gradient Scrim */}
@@ -567,10 +427,11 @@ export default function Gallery() {
           >
             {/* Modal Image */}
             <div className="relative w-full h-[280px] sm:h-[380px] bg-black">
-              <img
+              <SmoothImage
                 src={activeModalItem.image}
-                alt={activeModalItem.title}
-                className="w-full h-full object-cover"
+                alt={activeModalItem.title || 'Modal item'}
+                priority={true}
+                containerClassName="w-full h-full"
               />
               <button
                 type="button"

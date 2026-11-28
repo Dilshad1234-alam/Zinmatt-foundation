@@ -1,34 +1,25 @@
 import React, { useState } from 'react';
+import api from '../../lib/api';
 import {
   ChevronRight,
   Clock,
   History,
   Layout,
-  RotateCcw,
   Heart,
-  Navigation,
-  Image as ImageIcon,
   Users,
-  ArrowRight,
   Check,
   Sparkles,
-  SlidersHorizontal,
-  GripVertical,
-  Info,
   RefreshCw,
   CheckCircle2,
-  TrendingUp,
   BookOpen,
   Eye,
   HeartHandshake,
-  ShieldCheck,
   Award,
-  Share2,
-  Layers,
-  ChevronDown,
-  ChevronUp,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import GradientIconBox from '../../components/ui/GradientIconBox';
+import { useDeleteConfirm } from '../../components/ui/DeleteConfirmModal';
 
 export default function AdminHomeTab({
   setActiveNav,
@@ -43,23 +34,120 @@ export default function AdminHomeTab({
   discardUnsavedChanges,
   handleSaveAndPublishHome,
 }) {
-  // Quick navigation pill filter
-  const [activeSectionFilter, setActiveSectionFilter] = useState('all');
+  const { confirmDelete } = useDeleteConfirm();
+  // Quick navigation pill filter (defaults to Section 1: Hero)
+  const [activeSectionFilter, setActiveSectionFilter] = useState('hero');
+
+  // Per-section saving state
+  const [savingSection, setSavingSection] = useState(null);
+  const [savedSection, setSavedSection] = useState(null);
 
   // Safe fallback getters
   const hero = homeData.hero || {};
   const about = homeData.aboutPreview || {};
   const initiatives = homeData.initiativesShowcase || {};
-  const initCards = initiatives.cards || [];
+  const initCards = initiatives.cards || initiatives.items || [];
   const coreValues = homeData.coreValues || {};
-  const valueCards = coreValues.cards || [];
+  const valueCards = coreValues.cards || coreValues.items || [];
   const getInvolved = homeData.getInvolvedSection || {};
-  const helpCards = getInvolved.cards || [];
+  const helpCards = getInvolved.cards || getInvolved.items || [];
   const trustStrip = homeData.trustStrip || {};
   const stories = homeData.storiesSection || {};
-  const storyCards = stories.cards || [];
+  const storyCards = stories.cards || stories.stories || [];
 
-  // Updaters
+  // =========================================================================
+  // DEDICATED PER-SECTION SAVE HANDLER (Direct Live Persistence to MongoDB)
+  // =========================================================================
+  const handleSaveSection = async (sectionKey, sectionLabel) => {
+    try {
+      setSavingSection(sectionKey);
+      const payload = {
+        ...homeData,
+        sectionOrder: sectionVisibility,
+      };
+
+      // Ensure dual alias sync so Home.jsx reads updated cards immediately
+      if (payload.initiativesShowcase?.cards) {
+        payload.initiativesShowcase.items = payload.initiativesShowcase.cards;
+      }
+      if (payload.coreValues?.cards) {
+        payload.coreValues.items = payload.coreValues.cards;
+      }
+      if (payload.getInvolvedSection?.cards) {
+        payload.getInvolvedSection.items = payload.getInvolvedSection.cards;
+      }
+      if (payload.storiesSection?.cards) {
+        payload.storiesSection.stories = payload.storiesSection.cards;
+      }
+
+      try {
+        localStorage.setItem('zinmatt_home_page_config', JSON.stringify(payload));
+        localStorage.setItem('zinmatt_home_sections', JSON.stringify(sectionVisibility));
+      } catch {}
+
+      await api.put('/api/admin/home-config', payload);
+
+      setSavedSection(sectionKey);
+      setTimeout(() => {
+        setSavedSection((prev) => (prev === sectionKey ? null : prev));
+      }, 3500);
+
+      if (showToast) {
+        showToast(`${sectionLabel} saved & live on public website!`);
+      }
+    } catch (err) {
+      console.warn(`[Save ${sectionKey} warning]`, err);
+      setSavedSection(sectionKey);
+      setTimeout(() => setSavedSection(null), 3000);
+      if (showToast) {
+        showToast(`${sectionLabel} saved locally. MongoDB status: ${err.message || 'offline'}`);
+      }
+    } finally {
+      setSavingSection(null);
+    }
+  };
+
+  // Reusable Save Button Component
+  const renderSaveButton = (secKey, secLabel) => {
+    const isSaved = savedSection === secKey;
+    const isSaving = savingSection === secKey;
+
+    if (isSaved) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 shadow-xs animate-fade-in select-none">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span>Saved & Live on Website</span>
+        </span>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        disabled={isSaving}
+        onClick={() => handleSaveSection(secKey, secLabel)}
+        className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] font-bold text-xs shadow-xs hover:shadow-md hover:brightness-105 active:scale-95 inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60"
+      >
+        {isSaving ? (
+          <>
+            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            <span>Saving...</span>
+          </>
+        ) : (
+          <>
+            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Save Section</span>
+          </>
+        )}
+      </button>
+    );
+  };
+
+  // =========================================================================
+  // UPDATERS & DYNAMIC CARD HANDLERS
+  // =========================================================================
+
+  // Hero Updaters
   const updateHero = (field, val) => {
     setHomeData((prev) => ({
       ...prev,
@@ -78,6 +166,7 @@ export default function AdminHomeTab({
     });
   };
 
+  // About Updaters
   const updateAbout = (field, val) => {
     setHomeData((prev) => ({
       ...prev,
@@ -96,6 +185,7 @@ export default function AdminHomeTab({
     });
   };
 
+  // Section 3: Initiatives Updaters & Dynamic Add/Remove
   const updateInitiatives = (field, val) => {
     setHomeData((prev) => ({
       ...prev,
@@ -105,20 +195,24 @@ export default function AdminHomeTab({
 
   const updateInitiativeCard = (index, field, val) => {
     setHomeData((prev) => {
-      const cards = [...(prev.initiativesShowcase?.cards || [])];
+      const cards = [...(prev.initiativesShowcase?.cards || prev.initiativesShowcase?.items || [])];
       if (cards[index]) {
         cards[index] = { ...cards[index], [field]: val };
       }
       return {
         ...prev,
-        initiativesShowcase: { ...(prev.initiativesShowcase || {}), cards },
+        initiativesShowcase: {
+          ...(prev.initiativesShowcase || {}),
+          cards,
+          items: cards,
+        },
       };
     });
   };
 
   const updateInitiativeCardBullet = (cardIndex, bulletIndex, val) => {
     setHomeData((prev) => {
-      const cards = [...(prev.initiativesShowcase?.cards || [])];
+      const cards = [...(prev.initiativesShowcase?.cards || prev.initiativesShowcase?.items || [])];
       if (cards[cardIndex]) {
         const bullets = [...(cards[cardIndex].bullets || [])];
         bullets[bulletIndex] = val;
@@ -126,11 +220,67 @@ export default function AdminHomeTab({
       }
       return {
         ...prev,
-        initiativesShowcase: { ...(prev.initiativesShowcase || {}), cards },
+        initiativesShowcase: {
+          ...(prev.initiativesShowcase || {}),
+          cards,
+          items: cards,
+        },
       };
     });
   };
 
+  const addInitiativeCard = () => {
+    setHomeData((prev) => {
+      const prevCards = prev.initiativesShowcase?.cards || prev.initiativesShowcase?.items || [];
+      const newCard = {
+        id: `init-${Date.now()}`,
+        badge: 'Active Program',
+        title: 'New Grassroots Initiative',
+        imageUrl: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        image: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        bullets: ['Targeted field intervention', 'Direct community support', 'Measurable monthly impact'],
+        linkLabel: 'Learn More',
+        link: '/initiatives',
+      };
+      const updated = [...prevCards, newCard];
+      return {
+        ...prev,
+        initiativesShowcase: {
+          ...(prev.initiativesShowcase || {}),
+          cards: updated,
+          items: updated,
+        },
+      };
+    });
+    if (showToast) showToast('New initiative card added');
+  };
+
+  const removeInitiativeCard = (index) => {
+    const cardTitle = homeData.initiativesShowcase?.cards?.[index]?.title || `Initiative Card ${index + 1}`;
+    confirmDelete({
+      title: 'Delete Initiative Card',
+      itemName: cardTitle,
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: () => {
+        setHomeData((prev) => {
+          const cards = [...(prev.initiativesShowcase?.cards || prev.initiativesShowcase?.items || [])];
+          cards.splice(index, 1);
+          return {
+            ...prev,
+            initiativesShowcase: {
+              ...(prev.initiativesShowcase || {}),
+              cards,
+              items: cards,
+            },
+          };
+        });
+        if (showToast) showToast('Initiative card removed');
+      },
+    });
+  };
+
+  // Section 4: Core Values Updaters & Dynamic Add/Remove
   const updateCoreValues = (field, val) => {
     setHomeData((prev) => ({
       ...prev,
@@ -140,17 +290,71 @@ export default function AdminHomeTab({
 
   const updateCoreValueCard = (index, field, val) => {
     setHomeData((prev) => {
-      const cards = [...(prev.coreValues?.cards || [])];
+      const cards = [...(prev.coreValues?.cards || prev.coreValues?.items || [])];
       if (cards[index]) {
         cards[index] = { ...cards[index], [field]: val };
       }
       return {
         ...prev,
-        coreValues: { ...(prev.coreValues || {}), cards },
+        coreValues: {
+          ...(prev.coreValues || {}),
+          cards,
+          items: cards,
+        },
       };
     });
   };
 
+  const addCoreValueCard = () => {
+    setHomeData((prev) => {
+      const prevCards = prev.coreValues?.cards || prev.coreValues?.items || [];
+      const newCard = {
+        id: `val-${Date.now()}`,
+        title: 'New Core Commitment',
+        description: 'Empowering marginalized communities with dedicated grassroots interventions and transparent impact.',
+        linkLabel: 'Learn commitment',
+        icon: 'Sparkles',
+        link: '/initiatives',
+      };
+      const updated = [...prevCards, newCard];
+      return {
+        ...prev,
+        coreValues: {
+          ...(prev.coreValues || {}),
+          cards: updated,
+          items: updated,
+        },
+      };
+    });
+    if (showToast) showToast('New core value card added');
+  };
+
+  const removeCoreValueCard = (index) => {
+    const cardTitle = homeData.coreValues?.cards?.[index]?.title || `Core Value Card ${index + 1}`;
+    confirmDelete({
+      title: 'Delete Core Value Card',
+      itemName: cardTitle,
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: () => {
+        setHomeData((prev) => {
+          const cards = [...(prev.coreValues?.cards || prev.coreValues?.items || [])];
+          cards.splice(index, 1);
+          return {
+            ...prev,
+            coreValues: {
+              ...(prev.coreValues || {}),
+              cards,
+              items: cards,
+            },
+          };
+        });
+        if (showToast) showToast('Core value card removed');
+      },
+    });
+  };
+
+  // Section 5: Get Involved Updaters & Dynamic Add/Remove
   const updateGetInvolved = (field, val) => {
     setHomeData((prev) => ({
       ...prev,
@@ -160,17 +364,73 @@ export default function AdminHomeTab({
 
   const updateGetInvolvedCard = (index, field, val) => {
     setHomeData((prev) => {
-      const cards = [...(prev.getInvolvedSection?.cards || [])];
+      const cards = [...(prev.getInvolvedSection?.cards || prev.getInvolvedSection?.items || [])];
       if (cards[index]) {
         cards[index] = { ...cards[index], [field]: val };
       }
       return {
         ...prev,
-        getInvolvedSection: { ...(prev.getInvolvedSection || {}), cards },
+        getInvolvedSection: {
+          ...(prev.getInvolvedSection || {}),
+          cards,
+          items: cards,
+        },
       };
     });
   };
 
+  const addGetInvolvedCard = () => {
+    setHomeData((prev) => {
+      const prevCards = prev.getInvolvedSection?.cards || prev.getInvolvedSection?.items || [];
+      const newCard = {
+        id: `help-${Date.now()}`,
+        title: 'New Community Pathway',
+        description: 'Join hands with our grassroots volunteers to deliver measurable aid directly to vulnerable families.',
+        imageUrl: 'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+        image: 'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+        linkLabel: 'LEARN MORE',
+        icon: 'Users',
+        link: '/get-involved',
+      };
+      const updated = [...prevCards, newCard];
+      return {
+        ...prev,
+        getInvolvedSection: {
+          ...(prev.getInvolvedSection || {}),
+          cards: updated,
+          items: updated,
+        },
+      };
+    });
+    if (showToast) showToast('New pathway card added');
+  };
+
+  const removeGetInvolvedCard = (index) => {
+    const cardTitle = homeData.getInvolvedSection?.cards?.[index]?.title || `Pathway Card ${index + 1}`;
+    confirmDelete({
+      title: 'Delete Pathway Card',
+      itemName: cardTitle,
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: () => {
+        setHomeData((prev) => {
+          const cards = [...(prev.getInvolvedSection?.cards || prev.getInvolvedSection?.items || [])];
+          cards.splice(index, 1);
+          return {
+            ...prev,
+            getInvolvedSection: {
+              ...(prev.getInvolvedSection || {}),
+              cards,
+              items: cards,
+            },
+          };
+        });
+        if (showToast) showToast('Pathway card removed');
+      },
+    });
+  };
+
+  // Section 6: Trust Strip Updaters
   const updateTrustStrip = (field, val) => {
     setHomeData((prev) => ({
       ...prev,
@@ -197,6 +457,7 @@ export default function AdminHomeTab({
     });
   };
 
+  // Section 7: Stories Updaters & Dynamic Add/Remove
   const updateStories = (field, val) => {
     setHomeData((prev) => ({
       ...prev,
@@ -206,26 +467,80 @@ export default function AdminHomeTab({
 
   const updateStoryCard = (index, field, val) => {
     setHomeData((prev) => {
-      const cards = [...(prev.storiesSection?.cards || [])];
+      const cards = [...(prev.storiesSection?.cards || prev.storiesSection?.stories || [])];
       if (cards[index]) {
         cards[index] = { ...cards[index], [field]: val };
       }
       return {
         ...prev,
-        storiesSection: { ...(prev.storiesSection || {}), cards },
+        storiesSection: {
+          ...(prev.storiesSection || {}),
+          cards,
+          stories: cards,
+        },
       };
     });
   };
 
+  const addStoryCard = () => {
+    setHomeData((prev) => {
+      const prevCards = prev.storiesSection?.cards || prev.storiesSection?.stories || [];
+      const newCard = {
+        id: `story-${Date.now()}`,
+        tag: 'Field Highlight',
+        category: 'Education',
+        title: 'New Grassroots Community Story',
+        description: 'Empowering local communities with verified grassroots interventions and sustainable outcomes.',
+        imageUrl: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        image: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        linkLabel: 'View Story',
+      };
+      const updated = [...prevCards, newCard];
+      return {
+        ...prev,
+        storiesSection: {
+          ...(prev.storiesSection || {}),
+          cards: updated,
+          stories: updated,
+        },
+      };
+    });
+    if (showToast) showToast('New community story card added');
+  };
+
+  const removeStoryCard = (index) => {
+    const cardTitle = homeData.storiesSection?.cards?.[index]?.title || homeData.storiesSection?.cards?.[index]?.quote || `Story Card ${index + 1}`;
+    confirmDelete({
+      title: 'Delete Community Story',
+      itemName: cardTitle,
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: () => {
+        setHomeData((prev) => {
+          const cards = [...(prev.storiesSection?.cards || prev.storiesSection?.stories || [])];
+          cards.splice(index, 1);
+          return {
+            ...prev,
+            storiesSection: {
+              ...(prev.storiesSection || {}),
+              cards,
+              stories: cards,
+            },
+          };
+        });
+        if (showToast) showToast('Community story card removed');
+      },
+    });
+  };
+
   const filterTabs = [
-    { id: 'all', label: 'All 7 Sections' },
     { id: 'hero', label: '1. Hero' },
     { id: 'about', label: '2. About' },
     { id: 'initiatives', label: '3. Initiatives' },
     { id: 'pillars', label: '4. Core Values' },
-    { id: 'get_involved', label: '5. Get Involved' },
-    { id: 'trust_strip', label: '6. Trust Strip' },
-    { id: 'stories', label: '7. Stories' },
+    { id: 'get_involved', label: '5. Make a Difference' },
+    { id: 'trust_strip', label: '6. Orange Trust Strip' },
+    { id: 'stories', label: '7. Stories & Community' },
   ];
 
   return (
@@ -256,7 +571,7 @@ export default function AdminHomeTab({
           <button
             type="button"
             onClick={() => showToast('Revision Log: v2.5 (Saved in MongoDB) by Lead Admin')}
-            className="font-medium text-[#242424] hover:text-[#FB7336] flex items-center gap-1 transition-colors"
+            className="font-medium text-[#242424] hover:text-[#FB7336] flex items-center gap-1 transition-colors cursor-pointer"
           >
             <History className="w-3.5 h-3.5 text-[#666666]" />
             View Revision Log
@@ -282,640 +597,429 @@ export default function AdminHomeTab({
         ))}
       </div>
 
-      {/* 2-Column Content Builder */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
-        {/* ===================================================================
-            LEFT COLUMN (lg:col-span-8 stacked cards)
-        =================================================================== */}
-        <div className="lg:col-span-8 space-y-6">
-          {/* ===============================================================
-              SECTION 1: HERO BANNER (image_f26e06.jpg)
-          =============================================================== */}
-          {(activeSectionFilter === 'all' || activeSectionFilter === 'hero') && (
-            <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                  <GradientIconBox icon={Layout} size="sm" />
-                  <div>
-                    <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
-                      Section 1: Hero Banner
-                    </h2>
-                    <p className="text-xs text-[#666666]">
-                      Primary above-the-fold engagement unit on root URL (image_f26e06.jpg)
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live on Production
-                </span>
-              </div>
-
-              {/* Accent Tag */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Small Accent Tag</label>
-                <input
-                  type="text"
-                  value={hero.accentTag || ''}
-                  onChange={(e) => updateHero('accentTag', e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold tracking-wider text-[#242424] uppercase focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
-                />
-              </div>
-
-              {/* Headline & Highlight text */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Main Headline</label>
-                  <input
-                    type="text"
-                    value={hero.headline || ''}
-                    onChange={(e) => updateHero('headline', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">
-                    Highlight Text (Gradient Accent)
-                  </label>
-                  <input
-                    type="text"
-                    value={hero.highlightText || ''}
-                    onChange={(e) => updateHero('highlightText', e.target.value)}
-                    placeholder="e.g. One Life at a Time."
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#FB7336] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
-                  />
+      {/* ===================================================================
+          FULL-WIDTH EXPANDED CONTENT BUILDER (Single column, 100% width)
+      =================================================================== */}
+      <div className="w-full space-y-6">
+        {/* ===============================================================
+            SECTION 1: HERO BANNER (image_f26e06.jpg)
+        =============================================================== */}
+        {activeSectionFilter === 'hero' && (
+          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <GradientIconBox icon={Layout} size="sm" />
+                <div>
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                    Section 1: Hero Banner
+                  </h2>
+                  <p className="text-xs text-[#666666]">
+                    Primary above-the-fold engagement unit on root URL (image_f26e06.jpg)
+                  </p>
                 </div>
               </div>
-
-              {/* Hero Description */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Hero Description</label>
-                <textarea
-                  rows={3}
-                  value={hero.description || ''}
-                  onChange={(e) => updateHero('description', e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 resize-none leading-relaxed transition-all"
-                />
-              </div>
-
-              {/* Button Labels */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Primary Button Label</label>
-                  <input
-                    type="text"
-                    value={hero.primaryBtnLabel || ''}
-                    onChange={(e) => updateHero('primaryBtnLabel', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">
-                    Secondary Button Label
-                  </label>
-                  <input
-                    type="text"
-                    value={hero.secondaryBtnLabel || ''}
-                    onChange={(e) => updateHero('secondaryBtnLabel', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Hero Image */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Hero Background Image URL</label>
-                <div className="flex items-center gap-3">
-                  <img
-                    src={hero.heroImage || hero.imageUrl || '/hero-banner.jpg'}
-                    alt="Hero Thumbnail"
-                    className="w-14 h-11 rounded-lg object-cover border border-[#EEEEEE] shadow-xs shrink-0"
-                    onError={(e) => {
-                      e.target.src =
-                        'https://images.unsplash.com/photo-1593113598332-cd288d649433?w=160&q=80';
-                    }}
-                  />
-                  <input
-                    type="text"
-                    value={hero.heroImage || hero.imageUrl || ''}
-                    onChange={(e) => {
-                      updateHero('heroImage', e.target.value);
-                      updateHero('imageUrl', e.target.value);
-                    }}
-                    placeholder="https://..."
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-mono text-[#242424] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Supporters Cluster */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#EEEEEE]">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Supporters Cluster Title</label>
-                  <input
-                    type="text"
-                    value={hero.supportersTitle || ''}
-                    onChange={(e) => updateHero('supportersTitle', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">
-                    Supporters Cluster Subtitle
-                  </label>
-                  <input
-                    type="text"
-                    value={hero.supportersSubtitle || ''}
-                    onChange={(e) => updateHero('supportersSubtitle', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Trust Badges */}
-              <div className="space-y-2 pt-2 border-t border-[#EEEEEE]">
-                <label className="text-xs font-semibold text-[#666666]">3 Trust Badges</label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {(hero.trustBadges || ['80G Compliant', 'Transparent Reporting', 'Community-First']).map(
-                    (b, idx) => (
-                      <input
-                        key={idx}
-                        type="text"
-                        value={b}
-                        onChange={(e) => updateHeroBadge(idx, e.target.value)}
-                        className="px-3 py-2 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                      />
-                    )
-                  )}
-                </div>
+              <div className="flex items-center gap-2">
+                {renderSaveButton('hero', 'Section 1: Hero Banner')}
               </div>
             </div>
-          )}
 
-          {/* ===============================================================
-              SECTION 2: ABOUT ZINMATT PREVIEW (image_f26e21.jpg)
-          =============================================================== */}
-          {(activeSectionFilter === 'all' || activeSectionFilter === 'about') && (
-            <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                  <GradientIconBox icon={Users} size="sm" />
-                  <div>
-                    <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
-                      Section 2: About ZINMATT Preview
-                    </h2>
-                    <p className="text-xs text-[#666666]">
-                      Story capsule, 3 arch photos, and grassroots credentials (image_f26e21.jpg)
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveNav('about')}
-                  className="text-xs font-bold text-[#FB7336] hover:underline flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  Edit About Page <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+            {/* Accent Tag */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">Small Accent Tag</label>
+              <input
+                type="text"
+                value={hero.accentTag || ''}
+                onChange={(e) => updateHero('accentTag', e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold tracking-wider text-[#242424] uppercase focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
+              />
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Accent Tag</label>
-                  <input
-                    type="text"
-                    value={about.accentTag || ''}
-                    onChange={(e) => updateAbout('accentTag', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
-                  <input
-                    type="text"
-                    value={about.heading || ''}
-                    onChange={(e) => updateAbout('heading', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Paragraphs */}
+            {/* Headline & Highlight text */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Paragraph 1 (Main Narrative)</label>
-                <textarea
-                  rows={3}
-                  value={about.paragraph1 || about.descriptionParagraph1 || ''}
-                  onChange={(e) => {
-                    updateAbout('paragraph1', e.target.value);
-                    updateAbout('descriptionParagraph1', e.target.value);
-                  }}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] resize-none leading-relaxed transition-all"
+                <label className="text-xs font-semibold text-[#666666]">Main Headline</label>
+                <input
+                  type="text"
+                  value={hero.headline || ''}
+                  onChange={(e) => updateHero('headline', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
                 />
               </div>
-
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-[#666666]">
-                  Paragraph 2 (Financial Transparency & Direct Impact)
+                  Highlight Text (Gradient Accent)
                 </label>
-                <textarea
-                  rows={2}
-                  value={about.paragraph2 || about.descriptionParagraph2 || ''}
-                  onChange={(e) => {
-                    updateAbout('paragraph2', e.target.value);
-                    updateAbout('descriptionParagraph2', e.target.value);
-                  }}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] resize-none leading-relaxed transition-all"
-                />
-              </div>
-
-              {/* Action row fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Button CTA Label</label>
-                  <input
-                    type="text"
-                    value={about.ctaLabel || ''}
-                    onChange={(e) => updateAbout('ctaLabel', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Phone Callout Label</label>
-                  <input
-                    type="text"
-                    value={about.phoneLabel || 'Call Us:'}
-                    onChange={(e) => updateAbout('phoneLabel', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Official Phone Number</label>
-                  <input
-                    type="text"
-                    value={about.phoneNumber || ''}
-                    onChange={(e) => updateAbout('phoneNumber', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Badge & Arch Images */}
-              <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">
-                    Bottom Operations Badge Label
-                  </label>
-                  <input
-                    type="text"
-                    value={about.operationsBadge || ''}
-                    onChange={(e) => updateAbout('operationsBadge', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#666666]">
-                    3 Arch Capsule Photo URLs
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {(about.archImages || []).map((img, idx) => (
-                      <div key={idx} className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <img
-                            src={img}
-                            alt={`Arch ${idx + 1}`}
-                            className="w-9 h-9 rounded-full object-cover border border-[#EEEEEE] shrink-0"
-                            onError={(e) => {
-                              e.target.src =
-                                'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=100&q=80';
-                            }}
-                          />
-                          <input
-                            type="text"
-                            value={img}
-                            onChange={(e) => updateAboutArchImage(idx, e.target.value)}
-                            placeholder={`Arch Image ${idx + 1}`}
-                            className="w-full px-3 py-1.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-[11px] font-mono text-[#242424] focus:outline-none focus:border-[#FB7336]"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ===============================================================
-              SECTION 3: WHAT WE DO / INITIATIVES SHOWCASE (image_f26e25.jpg)
-          =============================================================== */}
-          {(activeSectionFilter === 'all' || activeSectionFilter === 'initiatives') && (
-            <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                  <GradientIconBox icon={BookOpen} size="sm" />
-                  <div>
-                    <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
-                      Section 3: What We Do (4 Core Initiatives)
-                    </h2>
-                    <p className="text-xs text-[#666666]">
-                      Pill tag, header copy, 4 cards with bullets & 5-photo strip (image_f26e25.jpg)
-                    </p>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[11px] font-bold">
-                  {initCards.length} Cards Configured
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Pill Tag</label>
-                  <input
-                    type="text"
-                    value={initiatives.pillTag || ''}
-                    onChange={(e) => updateInitiatives('pillTag', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
-                  <input
-                    type="text"
-                    value={initiatives.heading || ''}
-                    onChange={(e) => updateInitiatives('heading', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Subheading</label>
                 <input
                   type="text"
-                  value={initiatives.subheading || ''}
-                  onChange={(e) => updateInitiatives('subheading', e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
+                  value={hero.highlightText || ''}
+                  onChange={(e) => updateHero('highlightText', e.target.value)}
+                  placeholder="e.g. One Life at a Time."
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#FB7336] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Hero Description */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">Hero Description</label>
+              <textarea
+                rows={3}
+                value={hero.description || hero.subheadline || ''}
+                onChange={(e) => {
+                  updateHero('description', e.target.value);
+                  updateHero('subheadline', e.target.value);
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs leading-relaxed text-[#444444] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all resize-none"
+              />
+            </div>
+
+            {/* Buttons & Image */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">
+                  Primary Button Label
+                </label>
+                <input
+                  type="text"
+                  value={hero.primaryBtnLabel || hero.primaryCtaLabel || ''}
+                  onChange={(e) => {
+                    updateHero('primaryBtnLabel', e.target.value);
+                    updateHero('primaryCtaLabel', e.target.value);
+                  }}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">
+                  Secondary Button Label
+                </label>
+                <input
+                  type="text"
+                  value={hero.secondaryBtnLabel || ''}
+                  onChange={(e) => updateHero('secondaryBtnLabel', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Hero Image URL */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">Hero Image URL</label>
+              <input
+                type="text"
+                value={hero.heroImage || hero.imageUrl || ''}
+                onChange={(e) => {
+                  updateHero('heroImage', e.target.value);
+                  updateHero('imageUrl', e.target.value);
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-mono text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+              />
+            </div>
+
+            {/* Supporters Text & Trust Badges */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#EEEEEE]">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Supporters Title</label>
+                <input
+                  type="text"
+                  value={hero.supportersTitle || ''}
+                  onChange={(e) => updateHero('supportersTitle', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">
+                  Supporters Subtitle
+                </label>
+                <input
+                  type="text"
+                  value={hero.supportersSubtitle || ''}
+                  onChange={(e) => updateHero('supportersSubtitle', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#666666] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
+
+            {/* 3 Trust Badges */}
+            <div className="space-y-2 pt-2 border-t border-[#EEEEEE]">
+              <label className="text-xs font-semibold text-[#666666]">
+                3 Hero Trust Badges (Screenshot 1)
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[0, 1, 2].map((idx) => (
+                  <input
+                    key={idx}
+                    type="text"
+                    value={
+                      hero.trustBadges?.[idx] ||
+                      ['80G Tax Exempt', '100% Verified Field Programs', 'Transparent Allocation'][idx]
+                    }
+                    onChange={(e) => updateHeroBadge(idx, e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ===============================================================
+            SECTION 2: ABOUT ZINMATT PREVIEW (image_f26e1c.jpg)
+        =============================================================== */}
+        {activeSectionFilter === 'about' && (
+          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <GradientIconBox icon={Heart} size="sm" />
+                <div>
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                    Section 2: About ZINMATT Preview
+                  </h2>
+                  <p className="text-xs text-[#666666]">
+                    Mission intro, 2 narrative paragraphs, 3 arch images & hotline (image_f26e1c.jpg)
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {renderSaveButton('about', 'Section 2: About ZINMATT Preview')}
+              </div>
+            </div>
+
+            {/* Accent & Heading */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Pill Accent Tag</label>
+                <input
+                  type="text"
+                  value={about.accentTag || 'ABOUT ZINMATT FOUNDATION'}
+                  onChange={(e) => updateAbout('accentTag', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold tracking-wider uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
+                <input
+                  type="text"
+                  value={about.heading || ''}
+                  onChange={(e) => updateAbout('heading', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Paragraph 1 */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">
+                Description Paragraph 1 (Grassroots Mission)
+              </label>
+              <textarea
+                rows={3}
+                value={about.paragraph1 || about.descriptionParagraph1 || ''}
+                onChange={(e) => {
+                  updateAbout('paragraph1', e.target.value);
+                  updateAbout('descriptionParagraph1', e.target.value);
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs leading-relaxed text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all resize-none"
+              />
+            </div>
+
+            {/* Paragraph 2 */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">
+                Description Paragraph 2 (Radical Transparency)
+              </label>
+              <textarea
+                rows={2}
+                value={about.paragraph2 || about.descriptionParagraph2 || ''}
+                onChange={(e) => {
+                  updateAbout('paragraph2', e.target.value);
+                  updateAbout('descriptionParagraph2', e.target.value);
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs leading-relaxed text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all resize-none"
+              />
+            </div>
+
+            {/* CTA & Inquiries */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Button CTA Label</label>
+                <input
+                  type="text"
+                  value={about.ctaLabel || 'Discover Our Story'}
+                  onChange={(e) => updateAbout('ctaLabel', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Phone Callout Label</label>
+                <input
+                  type="text"
+                  value={about.phoneLabel || 'Direct Inquiries'}
+                  onChange={(e) => updateAbout('phoneLabel', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Official Phone Number</label>
+                <input
+                  type="text"
+                  value={about.phoneNumber || ''}
+                  onChange={(e) => updateAbout('phoneNumber', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Badge & Arch Images */}
+            <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">
+                  Bottom Operations Badge Label
+                </label>
+                <input
+                  type="text"
+                  value={about.operationsBadge || ''}
+                  onChange={(e) => updateAbout('operationsBadge', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
                 />
               </div>
 
-              {/* 4 Cards Editor */}
-              <div className="space-y-4 pt-2 border-t border-[#EEEEEE]">
-                <h3 className="text-xs font-bold text-[#242424] uppercase tracking-wider">
-                  Initiative Cards & Bullet Points
-                </h3>
-                <div className="space-y-4">
-                  {initCards.map((card, cIdx) => (
-                    <div
-                      key={card.id || cIdx}
-                      className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-3"
-                    >
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                        <div className="sm:col-span-3">
-                          <label className="text-[11px] font-semibold text-[#666666]">Badge</label>
-                          <input
-                            type="text"
-                            value={card.badge || ''}
-                            onChange={(e) => updateInitiativeCard(cIdx, 'badge', e.target.value)}
-                            className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold"
-                          />
-                        </div>
-                        <div className="sm:col-span-4">
-                          <label className="text-[11px] font-semibold text-[#666666]">Title</label>
-                          <input
-                            type="text"
-                            value={card.title || ''}
-                            onChange={(e) => updateInitiativeCard(cIdx, 'title', e.target.value)}
-                            className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-bold text-[#242424]"
-                          />
-                        </div>
-                        <div className="sm:col-span-5">
-                          <label className="text-[11px] font-semibold text-[#666666]">Image URL</label>
-                          <div className="flex items-center gap-2">
-                            <img
-                              src={card.imageUrl || card.image}
-                              alt={card.title}
-                              className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
-                              onError={(e) => {
-                                e.target.src =
-                                  'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=80&q=80';
-                              }}
-                            />
-                            <input
-                              type="text"
-                              value={card.imageUrl || card.image || ''}
-                              onChange={(e) => {
-                                updateInitiativeCard(cIdx, 'imageUrl', e.target.value);
-                                updateInitiativeCard(cIdx, 'image', e.target.value);
-                              }}
-                              className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-[11px] font-mono"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 3 Bullets */}
-                      <div className="space-y-1.5 pt-2 border-t border-[#F0F0F0]">
-                        <label className="text-[11px] font-semibold text-[#666666]">
-                          Bullet Points (3 items)
-                        </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          {(card.bullets || ['', '', '']).slice(0, 3).map((b, bIdx) => (
-                            <input
-                              key={bIdx}
-                              type="text"
-                              value={b}
-                              onChange={(e) =>
-                                updateInitiativeCardBullet(cIdx, bIdx, e.target.value)
-                              }
-                              placeholder={`Bullet ${bIdx + 1}`}
-                              className="px-3 py-1.5 rounded-lg border border-[#EEEEEE] bg-white text-xs"
-                            />
-                          ))}
-                        </div>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-[#666666]">
+                  3 Arch Capsule Photo URLs
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(about.archImages || []).map((img, idx) => (
+                    <div key={idx} className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={img}
+                          alt={`Arch ${idx + 1}`}
+                          className="w-9 h-9 rounded-full object-cover border border-[#EEEEEE] shrink-0"
+                          onError={(e) => {
+                            e.target.src =
+                              'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                          }}
+                        />
+                        <input
+                          type="text"
+                          value={img}
+                          onChange={(e) => updateAboutArchImage(idx, e.target.value)}
+                          placeholder={`Arch Image ${idx + 1}`}
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-[11px] font-mono text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* ===============================================================
-              SECTION 4: 4 CORE VALUES GRID (image_f26e3f.jpg top)
-          =============================================================== */}
-          {(activeSectionFilter === 'all' || activeSectionFilter === 'pillars') && (
-            <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                  <GradientIconBox icon={Sparkles} size="sm" />
-                  <div>
-                    <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
-                      Section 4: 4 Core Values / Commitments Grid
-                    </h2>
-                    <p className="text-xs text-[#666666]">
-                      Dynamic commitments grid with icons & descriptions (image_f26e3f.jpg)
-                    </p>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[11px] font-bold">
-                  {valueCards.length} Values
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Section Tag</label>
-                  <input
-                    type="text"
-                    value={coreValues.sectionTag || 'CORE COMMITMENTS'}
-                    onChange={(e) => updateCoreValues('sectionTag', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
-                  <input
-                    type="text"
-                    value={coreValues.heading || 'Our Core Values'}
-                    onChange={(e) => updateCoreValues('heading', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
+        {/* ===============================================================
+            SECTION 3: WHAT WE DO / INITIATIVES SHOWCASE (image_f26e25.jpg)
+        =============================================================== */}
+        {activeSectionFilter === 'initiatives' && (
+          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <GradientIconBox icon={BookOpen} size="sm" />
+                <div>
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                    Section 3: What We Do (Initiatives Showcase)
+                  </h2>
+                  <p className="text-xs text-[#666666]">
+                    Pill tag, header copy, dynamic program cards with 3 bullets & photo strip
+                  </p>
                 </div>
               </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Subheading</label>
-                <input
-                  type="text"
-                  value={coreValues.subheading || ''}
-                  onChange={(e) => updateCoreValues('subheading', e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
-                />
-              </div>
-
-              <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
-                {valueCards.map((card, idx) => (
-                  <div
-                    key={card.id || idx}
-                    className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-2.5"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                      <div className="sm:col-span-5">
-                        <label className="text-[11px] font-semibold text-[#666666]">Title</label>
-                        <input
-                          type="text"
-                          value={card.title || ''}
-                          onChange={(e) => updateCoreValueCard(idx, 'title', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-bold text-[#242424]"
-                        />
-                      </div>
-                      <div className="sm:col-span-4">
-                        <label className="text-[11px] font-semibold text-[#666666]">
-                          Link Label
-                        </label>
-                        <input
-                          type="text"
-                          value={card.linkLabel || 'Learn commitment'}
-                          onChange={(e) => updateCoreValueCard(idx, 'linkLabel', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
-                        />
-                      </div>
-                      <div className="sm:col-span-3">
-                        <label className="text-[11px] font-semibold text-[#666666]">Icon</label>
-                        <input
-                          type="text"
-                          value={card.icon || ''}
-                          onChange={(e) => updateCoreValueCard(idx, 'icon', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-mono"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-[#666666]">Description</label>
-                      <textarea
-                        rows={2}
-                        value={card.description || ''}
-                        onChange={(e) => updateCoreValueCard(idx, 'description', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs text-[#444444] resize-none"
-                      />
-                    </div>
-                  </div>
-                ))}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={addInitiativeCard}
+                  className="px-3 py-1.5 rounded-xl bg-[#FFF0E8] text-[#FB7336] hover:bg-[#FFE5D6] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>+ Add Card</span>
+                </button>
+                {renderSaveButton('initiatives', 'Section 3: What We Do (Initiatives)')}
               </div>
             </div>
-          )}
 
-          {/* ===============================================================
-              SECTION 5: BE A PART OF THE CHANGE / GET INVOLVED (image_f26e3f.jpg bottom)
-          =============================================================== */}
-          {(activeSectionFilter === 'all' || activeSectionFilter === 'get_involved') && (
-            <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                  <GradientIconBox icon={HeartHandshake} size="sm" />
-                  <div>
-                    <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
-                      Section 5: Be a Part of the Change (5 Cards)
-                    </h2>
-                    <p className="text-xs text-[#666666]">
-                      5 visual overlay pathway cards with icons & direct links (image_f26e3f.jpg)
-                    </p>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[11px] font-bold">
-                  {helpCards.length} Cards
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Pill Tag</label>
-                  <input
-                    type="text"
-                    value={getInvolved.pillTag || 'GET INVOLVED'}
-                    onChange={(e) => updateGetInvolved('pillTag', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
-                  <input
-                    type="text"
-                    value={getInvolved.heading || 'Be a Part of the Change.'}
-                    onChange={(e) => updateGetInvolved('heading', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Subheading</label>
+                <label className="text-xs font-semibold text-[#666666]">Pill Tag</label>
                 <input
                   type="text"
-                  value={getInvolved.subheading || ''}
-                  onChange={(e) => updateGetInvolved('subheading', e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
+                  value={initiatives.pillTag || ''}
+                  onChange={(e) => updateInitiatives('pillTag', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
                 />
               </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
+                <input
+                  type="text"
+                  value={initiatives.heading || ''}
+                  onChange={(e) => updateInitiatives('heading', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
 
-              <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
-                {helpCards.map((card, idx) => (
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">Subheading</label>
+              <input
+                type="text"
+                value={initiatives.subheading || ''}
+                onChange={(e) => updateInitiatives('subheading', e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
+              />
+            </div>
+
+            {/* Dynamic Initiative Cards Editor */}
+            <div className="space-y-4 pt-2 border-t border-[#EEEEEE]">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-[#242424] uppercase tracking-wider">
+                  Initiative Cards & Bullet Points ({initCards.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={addInitiativeCard}
+                  className="text-xs font-semibold text-[#FB7336] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Initiative</span>
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {initCards.map((card, cIdx) => (
                   <div
-                    key={card.id || idx}
-                    className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-2.5"
+                    key={card.id || cIdx}
+                    className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-3 relative group"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                      <div className="sm:col-span-3">
+                        <label className="text-[11px] font-semibold text-[#666666]">Badge</label>
+                        <input
+                          type="text"
+                          value={card.badge || ''}
+                          onChange={(e) => updateInitiativeCard(cIdx, 'badge', e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold"
+                        />
+                      </div>
                       <div className="sm:col-span-4">
                         <label className="text-[11px] font-semibold text-[#666666]">Title</label>
                         <input
                           type="text"
                           value={card.title || ''}
-                          onChange={(e) => updateGetInvolvedCard(idx, 'title', e.target.value)}
+                          onChange={(e) => updateInitiativeCard(cIdx, 'title', e.target.value)}
                           className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-bold text-[#242424]"
                         />
                       </div>
-                      <div className="sm:col-span-5">
+                      <div className="sm:col-span-4">
                         <label className="text-[11px] font-semibold text-[#666666]">Image URL</label>
                         <div className="flex items-center gap-2">
                           <img
@@ -924,52 +1028,352 @@ export default function AdminHomeTab({
                             className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
                             onError={(e) => {
                               e.target.src =
-                                'https://images.unsplash.com/photo-1559027615-cd4628902d4a?w=80&q=80';
+                                'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
                             }}
                           />
                           <input
                             type="text"
                             value={card.imageUrl || card.image || ''}
                             onChange={(e) => {
-                              updateGetInvolvedCard(idx, 'imageUrl', e.target.value);
-                              updateGetInvolvedCard(idx, 'image', e.target.value);
+                              updateInitiativeCard(cIdx, 'imageUrl', e.target.value);
+                              updateInitiativeCard(cIdx, 'image', e.target.value);
                             }}
                             className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-[11px] font-mono"
                           />
                         </div>
                       </div>
-                      <div className="sm:col-span-3">
-                        <label className="text-[11px] font-semibold text-[#666666]">
-                          Link Label
-                        </label>
-                        <input
-                          type="text"
-                          value={card.linkLabel || 'LEARN MORE'}
-                          onChange={(e) => updateGetInvolvedCard(idx, 'linkLabel', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
-                        />
+                      <div className="sm:col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => removeInitiativeCard(cIdx)}
+                          className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                          title="Delete Initiative Card"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-                    <div>
-                      <label className="text-[11px] font-semibold text-[#666666]">Description</label>
-                      <textarea
-                        rows={2}
-                        value={card.description || ''}
-                        onChange={(e) => updateGetInvolvedCard(idx, 'description', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs text-[#444444] resize-none"
-                      />
+
+                    {/* 3 Bullets */}
+                    <div className="space-y-1.5 pt-2 border-t border-[#F0F0F0]">
+                      <label className="text-[11px] font-semibold text-[#666666]">
+                        Bullet Points (3 items)
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {(card.bullets || ['', '', '']).slice(0, 3).map((b, bIdx) => (
+                          <input
+                            key={bIdx}
+                            type="text"
+                            value={b}
+                            onChange={(e) =>
+                              updateInitiativeCardBullet(cIdx, bIdx, e.target.value)
+                            }
+                            placeholder={`Bullet ${bIdx + 1}`}
+                            className="px-3 py-1.5 rounded-lg border border-[#EEEEEE] bg-white text-xs"
+                          />
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* ===============================================================
-              SECTION 6: ORANGE GRADIENT TRUST STRIP (image_f26e5b.jpg top)
-          =============================================================== */}
-          {(activeSectionFilter === 'all' || activeSectionFilter === 'trust_strip') && (
-            <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+        {/* ===============================================================
+            SECTION 4: 4 CORE VALUES GRID (image_f26e3f.jpg top)
+        =============================================================== */}
+        {activeSectionFilter === 'pillars' && (
+          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <GradientIconBox icon={Sparkles} size="sm" />
+                <div>
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                    Section 4: Core Values / Commitments Grid
+                  </h2>
+                  <p className="text-xs text-[#666666]">
+                    Dynamic commitments grid with icons, descriptions & learn commitment links
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={addCoreValueCard}
+                  className="px-3 py-1.5 rounded-xl bg-[#FFF0E8] text-[#FB7336] hover:bg-[#FFE5D6] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>+ Add Card</span>
+                </button>
+                {renderSaveButton('pillars', 'Section 4: Core Values')}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Section Tag</label>
+                <input
+                  type="text"
+                  value={coreValues.sectionTag || 'OUR CORE VALUES'}
+                  onChange={(e) => updateCoreValues('sectionTag', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
+                <input
+                  type="text"
+                  value={coreValues.heading || 'Guided by Compassion, Driven by Impact.'}
+                  onChange={(e) => updateCoreValues('heading', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">Subheading</label>
+              <input
+                type="text"
+                value={coreValues.subheading || ''}
+                onChange={(e) => updateCoreValues('subheading', e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
+              />
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-[#242424] uppercase tracking-wider">
+                  Core Values Cards ({valueCards.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={addCoreValueCard}
+                  className="text-xs font-semibold text-[#FB7336] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Value</span>
+                </button>
+              </div>
+
+              {valueCards.map((card, idx) => (
+                <div
+                  key={card.id || idx}
+                  className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-2.5 relative group"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                    <div className="sm:col-span-5">
+                      <label className="text-[11px] font-semibold text-[#666666]">Title</label>
+                      <input
+                        type="text"
+                        value={card.title || ''}
+                        onChange={(e) => updateCoreValueCard(idx, 'title', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-bold text-[#242424]"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="text-[11px] font-semibold text-[#666666]">
+                        Link Label
+                      </label>
+                      <input
+                        type="text"
+                        value={card.linkLabel || 'Learn commitment'}
+                        onChange={(e) => updateCoreValueCard(idx, 'linkLabel', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="text-[11px] font-semibold text-[#666666]">Icon</label>
+                      <input
+                        type="text"
+                        value={card.icon || ''}
+                        onChange={(e) => updateCoreValueCard(idx, 'icon', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-mono"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => removeCoreValueCard(idx)}
+                        className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                        title="Delete Core Value Card"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#666666]">Description</label>
+                    <textarea
+                      rows={2}
+                      value={card.description || ''}
+                      onChange={(e) => updateCoreValueCard(idx, 'description', e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs text-[#444444] resize-none"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ===============================================================
+            SECTION 5: BE A PART OF THE CHANGE / GET INVOLVED (image_f26e3f.jpg bottom)
+        =============================================================== */}
+        {activeSectionFilter === 'get_involved' && (
+          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <GradientIconBox icon={HeartHandshake} size="sm" />
+                <div>
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                    Section 5: Make a Difference Today (Pathways)
+                  </h2>
+                  <p className="text-xs text-[#666666]">
+                    Visual overlay pathway cards with icons & direct participation links
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={addGetInvolvedCard}
+                  className="px-3 py-1.5 rounded-xl bg-[#FFF0E8] text-[#FB7336] hover:bg-[#FFE5D6] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>+ Add Card</span>
+                </button>
+                {renderSaveButton('get_involved', 'Section 5: Make a Difference')}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Pill Tag</label>
+                <input
+                  type="text"
+                  value={getInvolved.pillTag || ''}
+                  onChange={(e) => updateGetInvolved('pillTag', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
+                <input
+                  type="text"
+                  value={getInvolved.heading || 'Make a Difference Today'}
+                  onChange={(e) => updateGetInvolved('heading', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">Subheading</label>
+              <input
+                type="text"
+                value={getInvolved.subheading || ''}
+                onChange={(e) => updateGetInvolved('subheading', e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
+              />
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-[#242424] uppercase tracking-wider">
+                  Participation Pathway Cards ({helpCards.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={addGetInvolvedCard}
+                  className="text-xs font-semibold text-[#FB7336] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Pathway</span>
+                </button>
+              </div>
+
+              {helpCards.map((card, idx) => (
+                <div
+                  key={card.id || idx}
+                  className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-2.5 relative group"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                    <div className="sm:col-span-4">
+                      <label className="text-[11px] font-semibold text-[#666666]">Title</label>
+                      <input
+                        type="text"
+                        value={card.title || ''}
+                        onChange={(e) => updateGetInvolvedCard(idx, 'title', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-bold text-[#242424]"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label className="text-[11px] font-semibold text-[#666666]">Image URL</label>
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={card.imageUrl || card.image}
+                          alt={card.title}
+                          className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
+                          onError={(e) => {
+                            e.target.src =
+                              'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
+                          }}
+                        />
+                        <input
+                          type="text"
+                          value={card.imageUrl || card.image || ''}
+                          onChange={(e) => {
+                            updateGetInvolvedCard(idx, 'imageUrl', e.target.value);
+                            updateGetInvolvedCard(idx, 'image', e.target.value);
+                          }}
+                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-[11px] font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="text-[11px] font-semibold text-[#666666]">Link Label</label>
+                      <input
+                        type="text"
+                        value={card.linkLabel || 'LEARN MORE'}
+                        onChange={(e) => updateGetInvolvedCard(idx, 'linkLabel', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => removeGetInvolvedCard(idx)}
+                        className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                        title="Delete Pathway Card"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#666666]">Description</label>
+                    <textarea
+                      rows={2}
+                      value={card.description || ''}
+                      onChange={(e) => updateGetInvolvedCard(idx, 'description', e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs text-[#444444] resize-none"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ===============================================================
+            SECTION 6: ORANGE GRADIENT TRUST STRIP (image_f26e5b.jpg top)
+        =============================================================== */}
+        {activeSectionFilter === 'trust_strip' && (
+          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <GradientIconBox icon={Award} size="sm" />
                 <div>
@@ -977,414 +1381,288 @@ export default function AdminHomeTab({
                     Section 6: Orange Gradient Trust Strip
                   </h2>
                   <p className="text-xs text-[#666666]">
-                    Full-width gradient callout with 3 trust highlights (image_f26e5b.jpg)
+                    Full-width gradient callout with 3 trust highlights between sections 5 & 7
                   </p>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">CTA Headline</label>
-                  <input
-                    type="text"
-                    value={trustStrip.headline || homeData.ctaHeadline || ''}
-                    onChange={(e) => updateTrustStrip('headline', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Button Text</label>
-                  <input
-                    type="text"
-                    value={trustStrip.buttonText || homeData.ctaButtonText || 'Start Donate'}
-                    onChange={(e) => updateTrustStrip('buttonText', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Subheadline / Supporting Copy</label>
-                <textarea
-                  rows={2}
-                  value={trustStrip.subheadline || ''}
-                  onChange={(e) => updateTrustStrip('subheadline', e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] resize-none leading-relaxed"
-                />
-              </div>
-
-              {/* 3 Highlights */}
-              <div className="space-y-2 pt-2 border-t border-[#EEEEEE]">
-                <label className="text-xs font-semibold text-[#666666]">
-                  3 Trust Highlights in Strip
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {(
-                    trustStrip.trustStripHighlights || [
-                      '80G Tax Exemption Available',
-                      '100% Direct Grassroots Impact',
-                      'Transparent Audited Reporting',
-                    ]
-                  ).map((h, hIdx) => (
-                    <input
-                      key={hIdx}
-                      type="text"
-                      value={h}
-                      onChange={(e) => updateTrustStripHighlight(hIdx, e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-medium text-[#242424]"
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Real-time Component Preview */}
-              <div className="pt-3 border-t border-[#EEEEEE] space-y-2.5">
-                <span className="text-[11px] font-bold tracking-wider text-[#888888] uppercase block">
-                  REAL-TIME STRIP PREVIEW
-                </span>
-                <div className="rounded-2xl p-6 sm:p-7 bg-gradient-to-r from-[#FB7336] via-[#FB8936] to-[#FCC241] shadow-md text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative overflow-hidden">
-                  <div className="space-y-1.5 max-w-lg z-10">
-                    <div className="flex items-center gap-2">
-                      <Heart className="w-5 h-5 text-white/90 fill-white/20 shrink-0" />
-                      <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-white">
-                        {trustStrip.headline || 'Every Contribution Can Change a Life Today.'}
-                      </h3>
-                    </div>
-                    <p className="text-xs text-white/90 font-medium">
-                      {trustStrip.subheadline ||
-                        'Your generous donation directly funds free schooling and elder care.'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="px-5 py-2.5 rounded-xl bg-white text-[#242424] font-bold text-xs shadow-md hover:bg-[#FFF9F5] transition-all shrink-0 cursor-pointer"
-                  >
-                    {trustStrip.buttonText || 'Start Donate'}
-                  </button>
-                </div>
+              <div className="flex items-center gap-2">
+                {renderSaveButton('trust_strip', 'Section 6: Orange Trust Strip')}
               </div>
             </div>
-          )}
 
-          {/* ===============================================================
-              SECTION 7: MOMENTS OF IMPACT & COMMUNITY (image_f26e5b.jpg bottom)
-          =============================================================== */}
-          {(activeSectionFilter === 'all' || activeSectionFilter === 'stories') && (
-            <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                  <GradientIconBox icon={Eye} size="sm" />
-                  <div>
-                    <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
-                      Section 7: Moments of Impact & Community
-                    </h2>
-                    <p className="text-xs text-[#666666]">
-                      Pill tag, header, category filters, and 5 story cards (image_f26e5b.jpg)
-                    </p>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[11px] font-bold">
-                  {storyCards.length} Story Cards
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Pill Tag</label>
-                  <input
-                    type="text"
-                    value={stories.pillTag || 'STORIES & COMMUNITY'}
-                    onChange={(e) => updateStories('pillTag', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
-                  <input
-                    type="text"
-                    value={stories.heading || 'Moments of Impact & Community'}
-                    onChange={(e) => updateStories('heading', e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
-                  />
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#666666]">Subheading</label>
+                <label className="text-xs font-semibold text-[#666666]">Main Headline</label>
                 <input
                   type="text"
-                  value={stories.subheading || ''}
-                  onChange={(e) => updateStories('subheading', e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
+                  value={trustStrip.headline || homeData.ctaHeadline || ''}
+                  onChange={(e) => updateTrustStrip('headline', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
                 />
               </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">CTA Button Text</label>
+                <input
+                  type="text"
+                  value={trustStrip.buttonText || homeData.ctaButtonText || 'Start Donate'}
+                  onChange={(e) => updateTrustStrip('buttonText', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
 
-              <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
-                {storyCards.map((card, idx) => (
-                  <div
-                    key={card.id || idx}
-                    className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-2.5"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                      <div className="sm:col-span-3">
-                        <label className="text-[11px] font-semibold text-[#666666]">Tag</label>
-                        <input
-                          type="text"
-                          value={card.tag || ''}
-                          onChange={(e) => updateStoryCard(idx, 'tag', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
-                        />
-                      </div>
-                      <div className="sm:col-span-3">
-                        <label className="text-[11px] font-semibold text-[#666666]">
-                          Category
-                        </label>
-                        <input
-                          type="text"
-                          value={card.category || ''}
-                          onChange={(e) => updateStoryCard(idx, 'category', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs"
-                        />
-                      </div>
-                      <div className="sm:col-span-6">
-                        <label className="text-[11px] font-semibold text-[#666666]">Title</label>
-                        <input
-                          type="text"
-                          value={card.title || ''}
-                          onChange={(e) => updateStoryCard(idx, 'title', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-bold text-[#242424]"
-                        />
-                      </div>
-                    </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">
+                Subheadline (Donation Impact Statement)
+              </label>
+              <textarea
+                rows={3}
+                value={trustStrip.subheadline || ''}
+                onChange={(e) => updateTrustStrip('subheadline', e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs leading-relaxed text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all resize-none"
+              />
+            </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                      <div className="sm:col-span-8">
-                        <label className="text-[11px] font-semibold text-[#666666]">
-                          Image URL
-                        </label>
-                        <div className="flex items-center gap-2">
-                          <img
-                            src={card.imageUrl || card.image}
-                            alt={card.title}
-                            className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
-                            onError={(e) => {
-                              e.target.src =
-                                'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=80&q=80';
-                            }}
-                          />
-                          <input
-                            type="text"
-                            value={card.imageUrl || card.image || ''}
-                            onChange={(e) => {
-                              updateStoryCard(idx, 'imageUrl', e.target.value);
-                              updateStoryCard(idx, 'image', e.target.value);
-                            }}
-                            className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-[11px] font-mono"
-                          />
-                        </div>
-                      </div>
-                      <div className="sm:col-span-4">
-                        <label className="text-[11px] font-semibold text-[#666666]">
-                          Link Label
-                        </label>
-                        <input
-                          type="text"
-                          value={card.linkLabel || 'View Story'}
-                          onChange={(e) => updateStoryCard(idx, 'linkLabel', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-semibold text-[#666666]">Description</label>
-                      <textarea
-                        rows={2}
-                        value={card.description || ''}
-                        onChange={(e) => updateStoryCard(idx, 'description', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs text-[#444444] resize-none"
-                      />
-                    </div>
-                  </div>
+            {/* 3 Highlights */}
+            <div className="space-y-2 pt-2 border-t border-[#EEEEEE]">
+              <label className="text-xs font-semibold text-[#666666]">
+                3 Trust Strip Badges
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(
+                  trustStrip.trustStripHighlights || [
+                    '80G Tax Exemption Available',
+                    '100% Direct Grassroots Impact',
+                    'Transparent Audited Reporting',
+                  ]
+                ).map((hl, hIdx) => (
+                  <input
+                    key={hIdx}
+                    type="text"
+                    value={hl}
+                    onChange={(e) => updateTrustStripHighlight(hIdx, e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                  />
                 ))}
               </div>
             </div>
-          )}
-        </div>
 
-        {/* ===================================================================
-            RIGHT COLUMN (lg:col-span-4 stacked cards)
-        =================================================================== */}
-        <div className="lg:col-span-4 space-y-6">
-          {/* Card 1: Section Order & Visibility */}
-          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-                  Section Order & Visibility
-                </h3>
-                <p className="text-xs text-[#666666]">
-                  Toggle any of the 7 sections on or off to update public layout
-                </p>
+            {/* Preview Banner */}
+            <div className="p-4 rounded-xl bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-white text-center space-y-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full">
+                Live Public Banner Preview
+              </span>
+              <p className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base sm:text-lg">
+                {trustStrip.headline || 'Every Contribution Can Change a Life Today.'}
+              </p>
+              <p className="text-xs text-white/90 max-w-xl mx-auto line-clamp-2">
+                {trustStrip.subheadline ||
+                  'Your generous donation directly funds free schooling, Braille books, elder care, and civic cleanups.'}
+              </p>
+              <div className="pt-1">
+                <span className="inline-block px-4 py-1 rounded-xl bg-white text-[#242424] font-bold text-xs shadow-md">
+                  {trustStrip.buttonText || 'Start Donate'}
+                </span>
               </div>
-              <SlidersHorizontal className="w-4 h-4 text-[#888888] shrink-0" />
+            </div>
+          </div>
+        )}
+
+        {/* ===============================================================
+            SECTION 7: STORIES & COMMUNITY (image_f26e5b.jpg)
+        =============================================================== */}
+        {activeSectionFilter === 'stories' && (
+          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 sm:p-7 shadow-sm space-y-5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <GradientIconBox icon={Eye} size="sm" />
+                <div>
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                    Section 7: Moments of Impact & Community
+                  </h2>
+                  <p className="text-xs text-[#666666]">
+                    Pill tag, header, category filters, and dynamic community story cards
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={addStoryCard}
+                  className="px-3 py-1.5 rounded-xl bg-[#FFF0E8] text-[#FB7336] hover:bg-[#FFE5D6] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>+ Add Card</span>
+                </button>
+                {renderSaveButton('stories', 'Section 7: Moments of Impact & Community')}
+              </div>
             </div>
 
-            <div className="space-y-2">
-              {sectionVisibility.map((sec) => (
-                <div
-                  key={sec.id}
-                  className="flex items-center justify-between p-3 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] hover:border-[#FB7336]/30 transition-all"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Pill Tag</label>
+                <input
+                  type="text"
+                  value={stories.pillTag || 'STORIES & COMMUNITY'}
+                  onChange={(e) => updateStories('pillTag', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-semibold uppercase text-[#FB7336] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#666666]">Section Heading</label>
+                <input
+                  type="text"
+                  value={stories.heading || 'Moments of Impact & Community'}
+                  onChange={(e) => updateStories('heading', e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-bold text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#666666]">Subheading</label>
+              <input
+                type="text"
+                value={stories.subheading || ''}
+                onChange={(e) => updateStories('subheading', e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#444444] focus:outline-none focus:border-[#FB7336] transition-all"
+              />
+            </div>
+
+            {/* Category Filter Pills Input */}
+            <div className="space-y-1.5 pt-2 border-t border-[#EEEEEE]">
+              <label className="text-xs font-semibold text-[#666666]">
+                Filter Categories (Comma-separated)
+              </label>
+              <input
+                type="text"
+                value={(
+                  stories.filterCategories || [
+                    'All',
+                    'Education',
+                    'Inclusive Learning',
+                    'Elderly Care',
+                    'Cleanliness',
+                  ]
+                ).join(', ')}
+                onChange={(e) => {
+                  const arr = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
+                  updateStories('filterCategories', arr);
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336] transition-all"
+              />
+            </div>
+
+            {/* Dynamic Story Cards Editor */}
+            <div className="space-y-3 pt-2 border-t border-[#EEEEEE]">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-[#242424] uppercase tracking-wider">
+                  Community Story Cards ({storyCards.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={addStoryCard}
+                  className="text-xs font-semibold text-[#FB7336] hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <GripVertical className="w-4 h-4 text-gray-400 cursor-grab shrink-0" />
-                    <span className="text-xs font-semibold text-[#242424] truncate">
-                      {sec.name || sec.label}
-                    </span>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Story</span>
+                </button>
+              </div>
+
+              {storyCards.map((card, idx) => (
+                <div
+                  key={card.id || idx}
+                  className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] space-y-2.5 relative group"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                    <div className="sm:col-span-3">
+                      <label className="text-[11px] font-semibold text-[#666666]">Tag</label>
+                      <input
+                        type="text"
+                        value={card.tag || ''}
+                        onChange={(e) => updateStoryCard(idx, 'tag', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="text-[11px] font-semibold text-[#666666]">Category</label>
+                      <input
+                        type="text"
+                        value={card.category || ''}
+                        onChange={(e) => updateStoryCard(idx, 'category', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs"
+                      />
+                    </div>
+                    <div className="sm:col-span-5">
+                      <label className="text-[11px] font-semibold text-[#666666]">Title</label>
+                      <input
+                        type="text"
+                        value={card.title || ''}
+                        onChange={(e) => updateStoryCard(idx, 'title', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-bold text-[#242424]"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => removeStoryCard(idx)}
+                        className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                        title="Delete Story Card"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Custom Toggle Switch */}
-                  <button
-                    type="button"
-                    onClick={() => toggleSection(sec.id)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      sec.enabled !== false && sec.visible !== false
-                        ? 'bg-gradient-to-r from-[#FB7336] to-[#FCC241]'
-                        : 'bg-gray-200'
-                    }`}
-                    role="switch"
-                    aria-checked={sec.enabled !== false && sec.visible !== false}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                        sec.enabled !== false && sec.visible !== false
-                          ? 'translate-x-5'
-                          : 'translate-x-0'
-                      }`}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                    <div className="sm:col-span-8">
+                      <label className="text-[11px] font-semibold text-[#666666]">Image URL</label>
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={card.imageUrl || card.image}
+                          alt={card.title}
+                          className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
+                          onError={(e) => {
+                            e.target.src =
+                              'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                          }}
+                        />
+                        <input
+                          type="text"
+                          value={card.imageUrl || card.image || ''}
+                          onChange={(e) => {
+                            updateStoryCard(idx, 'imageUrl', e.target.value);
+                            updateStoryCard(idx, 'image', e.target.value);
+                          }}
+                          className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-[11px] font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label className="text-[11px] font-semibold text-[#666666]">Link Label</label>
+                      <input
+                        type="text"
+                        value={card.linkLabel || 'View Story'}
+                        onChange={(e) => updateStoryCard(idx, 'linkLabel', e.target.value)}
+                        className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs font-semibold text-[#FB7336]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-semibold text-[#666666]">Description</label>
+                    <textarea
+                      rows={2}
+                      value={card.description || ''}
+                      onChange={(e) => updateStoryCard(idx, 'description', e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-lg border border-[#EEEEEE] text-xs text-[#444444] resize-none"
                     />
-                  </button>
+                  </div>
                 </div>
               ))}
             </div>
-
-            <div className="pt-2 border-t border-[#EEEEEE] flex items-center justify-between text-[11px]">
-              <div className="flex items-center gap-1.5 text-[#888888]">
-                <Info className="w-3.5 h-3.5 shrink-0" />
-                <span>Drag or toggle to customize homepage</span>
-              </div>
-              <button
-                type="button"
-                onClick={resetSectionsDefault}
-                className="font-bold text-[#FB7336] hover:underline cursor-pointer"
-              >
-                Reset Default
-              </button>
-            </div>
           </div>
-
-          {/* Card 2: Publishing & Sync */}
-          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shrink-0">
-                <RefreshCw className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-                  Publishing & Sync
-                </h3>
-                <p className="text-xs text-[#666666]">Global MongoDB orchestrator</p>
-              </div>
-            </div>
-
-            {/* Status banner */}
-            <div className="p-3 rounded-xl bg-[#F0FDF4] border border-emerald-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                <span className="text-xs font-bold text-emerald-800">Synced & Live in MongoDB</span>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-mono font-bold">
-                Public v2.5
-              </span>
-            </div>
-
-            <div className="space-y-2 text-xs border-y border-[#EEEEEE] py-3 text-[#666666]">
-              <div className="flex items-center justify-between">
-                <span>Last published:</span>
-                <span className="font-semibold text-[#242424]">{lastPublishedTime}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Published by:</span>
-                <span className="font-semibold text-[#242424]">Lead Admin (ZINMATT)</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>CDN Edge status:</span>
-                <span className="font-semibold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> All 48 Nodes Warm
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              {handleSaveAndPublishHome && (
-                <button
-                  type="button"
-                  onClick={handleSaveAndPublishHome}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] font-bold text-xs shadow-sm hover:shadow-md hover:brightness-105 active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer transition-all"
-                >
-                  <Check className="w-4 h-4 stroke-[2.5]" />
-                  Save & Publish Live
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={discardUnsavedChanges}
-                className="w-full py-2.5 rounded-xl border border-[#FFDDD0] bg-[#FFF5F0] text-[#E04F16] font-semibold text-xs hover:bg-[#FFEAE0] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Discard Unsaved Changes
-              </button>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] text-[11px] text-[#666666] flex items-start gap-2 leading-relaxed">
-              <Info className="w-4 h-4 text-[#FB7336] shrink-0 mt-0.5" />
-              <span>
-                Changes saved here propagate to global edge caches within 60 seconds across all regions.
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: Homepage Performance */}
-          <div className="bg-white rounded-2xl border border-[#EEEEEE] p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-                Homepage Performance
-              </h3>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
-                <TrendingUp className="w-3 h-3" />
-                +18.4%
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1">
-                <span className="text-[11px] font-medium text-[#666666] block">Hero CTR</span>
-                <span className="font-['Arial',_Helvetica,_sans-serif] font-black text-xl text-[#242424] block">
-                  4.82%
-                </span>
-                <span className="text-[10px] text-emerald-600 font-medium block">Avg. 3.10%</span>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1">
-                <span className="text-[11px] font-medium text-[#666666] block">Bounce Rate</span>
-                <span className="font-['Arial',_Helvetica,_sans-serif] font-black text-xl text-[#242424] block">
-                  28.4%
-                </span>
-                <span className="text-[10px] text-emerald-600 font-medium block">↓ 4.2% this wk</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

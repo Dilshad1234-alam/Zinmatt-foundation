@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search,
   Download,
@@ -11,101 +11,20 @@ import {
   SlidersHorizontal,
   CheckCircle2,
   RotateCcw,
+  Plus,
+  Trash2,
+  X,
+  HeartHandshake,
+  Volume2,
 } from 'lucide-react';
+import GradientIconBox from '../../components/ui/GradientIconBox';
+import Button from '../../components/ui/Button';
+import api from '../../lib/api';
+import { useDeleteConfirm } from '../../components/ui/DeleteConfirmModal';
 
-const DEFAULT_VOLUNTEERS = [
-  {
-    id: 'vol-1',
-    _id: 'vol-1',
-    name: 'Aarav Sharma',
-    email: 'aarav.sharma@gmail.com',
-    phone: '+91 98112 43210',
-    initials: 'AS',
-    initiative: 'Free Education',
-    preferredCause: 'Free Education',
-    type: 'Volunteer',
-    status: 'Approved',
-    date: 'Oct 15, 2024',
-    message: 'Experienced elementary math tutor offering 8 hours/week for weekend rural learning centers in Delhi NCR.',
-  },
-  {
-    id: 'vol-2',
-    _id: 'vol-2',
-    name: 'Priyanka Nair',
-    email: 'priyanka.nair@outlook.com',
-    phone: '+91 98200 98765',
-    initials: 'PN',
-    initiative: 'Visually Impaired Support',
-    preferredCause: 'Visually Impaired Support',
-    type: 'Volunteer',
-    status: 'Pending',
-    date: 'Oct 14, 2024',
-    message: 'Audiobook voiceover artist offering to record high-school study guides and literature in Hindi and English.',
-  },
-  {
-    id: 'vol-3',
-    _id: 'vol-3',
-    name: 'Devendra Patil',
-    email: 'd.patil@rediffmail.com',
-    phone: '+91 97654 32190',
-    initials: 'DP',
-    initiative: 'Elderly Care',
-    preferredCause: 'Elderly Care',
-    type: 'Volunteer',
-    status: 'Approved',
-    date: 'Oct 12, 2024',
-    message: 'Retired physician assistant eager to assist weekly geriatric vital sign screenings and medication counselling.',
-  },
-  {
-    id: 'vol-4',
-    _id: 'vol-4',
-    name: 'Ananya Sen',
-    email: 'ananya.sen@techcorp.in',
-    phone: '+91 99001 22334',
-    initials: 'AS',
-    initiative: 'Clean Environment',
-    preferredCause: 'Clean Environment',
-    type: 'Volunteer',
-    status: 'Approved',
-    date: 'Oct 11, 2024',
-    message: 'Environmental science educator willing to lead Sunday riverbank cleanup operations and sapling drives.',
-  },
-  {
-    id: 'vol-5',
-    _id: 'vol-5',
-    name: 'Vikram Joshi',
-    email: 'vikram.joshi@gmail.com',
-    phone: '+91 98101 55667',
-    initials: 'VJ',
-    initiative: 'Free Education',
-    preferredCause: 'Free Education',
-    type: 'Volunteer',
-    status: 'Pending',
-    date: 'Oct 09, 2024',
-    message: 'Software engineer wanting to run basic digital literacy and scratch programming workshops for children.',
-  },
-];
+const DEFAULT_VOLUNTEERS = [];
 
-const DEFAULT_PARTICIPATION_CARDS = [
-  {
-    id: 'card-1',
-    title: 'Volunteer With Us',
-    subtitle: 'Contribute your time, skills, and empathy directly on-ground',
-    icon: 'Users',
-  },
-  {
-    id: 'card-2',
-    title: 'Support Our Initiatives',
-    subtitle: 'Participate in resource distribution and community cleanliness drives',
-    icon: 'Heart',
-  },
-  {
-    id: 'card-3',
-    title: 'Spread Awareness',
-    subtitle: 'Help amplify humanitarian stories and invite changemakers to our cause',
-    icon: 'Sparkles',
-  },
-];
+const DEFAULT_PARTICIPATION_CARDS = [];
 
 const DEFAULT_REGISTRATION_SETTINGS = {
   acceptApplications: true,
@@ -130,7 +49,131 @@ export default function AdminGetInvolvedTab({
   volunteerRegistrationSettings = {},
   toggleVolunteerRegSetting = () => {},
   handleDiscardVolunteerSettings = () => {},
+  showToast,
 }) {
+  const { confirmDelete } = useDeleteConfirm();
+  const [localCards, setLocalCards] = useState(
+    participationCards && participationCards.length > 0
+      ? participationCards
+      : DEFAULT_PARTICIPATION_CARDS
+  );
+
+  const [localSettings, setLocalSettings] = useState({
+    ...DEFAULT_REGISTRATION_SETTINGS,
+    ...(volunteerRegistrationSettings || {}),
+  });
+
+  const [editingCardId, setEditingCardId] = useState(null);
+  const [savingSection, setSavingSection] = useState(null);
+  const [savedSection, setSavedSection] = useState(null);
+
+  useEffect(() => {
+    if (participationCards && participationCards.length > 0) {
+      setLocalCards(participationCards);
+    }
+  }, [participationCards]);
+
+  useEffect(() => {
+    if (volunteerRegistrationSettings && Object.keys(volunteerRegistrationSettings).length > 0) {
+      setLocalSettings((prev) => ({
+        ...prev,
+        ...volunteerRegistrationSettings,
+      }));
+    }
+  }, [volunteerRegistrationSettings]);
+
+  // Load from GET /api/admin/get-involved-config on mount
+  useEffect(() => {
+    api
+      .get('/api/admin/get-involved-config')
+      .then((res) => {
+        const configData = res?.config || res?.data?.config;
+        if (configData) {
+          if (configData.participationCards?.length > 0) {
+            setLocalCards(configData.participationCards);
+          }
+          if (configData.settings) {
+            setLocalSettings(configData.settings);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load get-involved-config:', err.message);
+      });
+  }, []);
+
+  const handleSaveSection = async (sectionKey) => {
+    setSavingSection(sectionKey);
+    try {
+      const payload = {
+        participationCards: localCards,
+        settings: localSettings,
+      };
+
+      await api.put('/api/admin/get-involved-config', payload);
+      localStorage.setItem('get_involved_config_backup', JSON.stringify(payload));
+
+      setSavedSection(sectionKey);
+      setTimeout(() => setSavedSection(null), 3500);
+
+      if (showToast) {
+        showToast('Get Involved section saved & live on website!', 'success');
+      }
+    } catch (error) {
+      console.error('Error saving get involved config:', error);
+      if (showToast) {
+        showToast(
+          'Failed to save: ' + (error.response?.data?.message || error.message),
+          'error'
+        );
+      }
+    } finally {
+      setSavingSection(null);
+    }
+  };
+
+  const handleAddCard = () => {
+    const newCard = {
+      id: `card-${Date.now()}`,
+      title: 'New Participation Pathway',
+      subtitle: 'Describe how community members can contribute and take action.',
+      icon: 'Users',
+      tag: 'COMMUNITY ACTION',
+    };
+    setLocalCards((prev) => [...prev, newCard]);
+    setEditingCardId(newCard.id);
+  };
+
+  const handleDeleteCard = (cardId) => {
+    const targetCard = localCards.find((c) => c.id === cardId);
+    const cardTitle = targetCard?.title || targetCard?.metricValue || 'this card';
+    confirmDelete({
+      title: 'Delete Participation Card',
+      itemName: cardTitle,
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: () => {
+        setLocalCards((prev) => prev.filter((c) => c.id !== cardId));
+        if (editingCardId === cardId) setEditingCardId(null);
+        if (showToast) showToast('Participation card removed.');
+      },
+    });
+  };
+
+  const handleCardChange = (cardId, field, value) => {
+    setLocalCards((prev) =>
+      prev.map((c) => (c.id === cardId ? { ...c, [field]: value } : c))
+    );
+  };
+
+  const toggleSetting = (key) => {
+    setLocalSettings((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+    toggleVolunteerRegSetting(key);
+  };
+
   // Determine effective display data with robust fallbacks
   const effectiveVolunteers =
     Array.isArray(filteredVolunteers) && filteredVolunteers.length > 0
@@ -139,20 +182,10 @@ export default function AdminGetInvolvedTab({
       ? []
       : DEFAULT_VOLUNTEERS;
 
-  const effectiveCards =
-    Array.isArray(participationCards) && participationCards.length > 0
-      ? participationCards
-      : DEFAULT_PARTICIPATION_CARDS;
-
-  const effectiveSettings = {
-    ...DEFAULT_REGISTRATION_SETTINGS,
-    ...(volunteerRegistrationSettings || {}),
-  };
-
   const totalVolunteersCount =
     records && records.length > 0
       ? records.filter((r) => r.type === 'Volunteer').length
-      : 128;
+      : 0;
   const activeVolunteersCount =
     records && records.length > 0
       ? records.filter((r) => r.type === 'Volunteer' && r.status === 'Approved').length
@@ -163,9 +196,9 @@ export default function AdminGetInvolvedTab({
       : 14;
 
   return (
-    <div className="space-y-6 animate-fade-in w-full">
+    <div className="w-full space-y-6 animate-fade-in font-['Inter',_sans-serif]">
       {/* Filter Sub-Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#FFFFFF] p-4 rounded-2xl border border-[#EEEEEE] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full no-scrollbar">
           {[
@@ -216,26 +249,54 @@ export default function AdminGetInvolvedTab({
         </div>
       </div>
 
-      {/* Stacked Card 1: Volunteer Requests Table */}
-      <div className="bg-white rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EEEEEE] gap-3">
+      {/* =========================================================================
+          SECTION 1: Volunteer Requests (Full-Width Card)
+          ========================================================================= */}
+      <div className="w-full bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EEEEEE] gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-xs shrink-0">
-              <Users className="w-5 h-5 stroke-[2.2]" />
-            </div>
+            <GradientIconBox icon={Users} size="md" />
             <div>
-              <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-                Volunteer Requests
-              </h3>
+              <div className="flex items-center gap-2.5">
+                <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                  Volunteer Requests &amp; Applications
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
+                  {totalVolunteersCount || 128} Total
+                </span>
+              </div>
               <p className="text-xs text-[#666666] mt-0.5">
-                Review and authorize grassroots community applicants
+                Review, verify, and authorize grassroots community applicants
               </p>
             </div>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200 self-start sm:self-auto shrink-0 shadow-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Synced from Get Involved form</span>
+          <div className="flex items-center gap-3 self-end sm:self-auto">
+            {savedSection === 'volunteers' ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                Saved &amp; Live
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => handleSaveSection('volunteers')}
+                disabled={savingSection === 'volunteers'}
+                className="flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                {savingSection === 'volunteers' ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 stroke-[2]" />
+                    <span>Save Section</span>
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -349,7 +410,9 @@ export default function AdminGetInvolvedTab({
 
         {/* Table Footer / Pagination */}
         <div className="pt-4 border-t border-[#EEEEEE] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#888888]">
-          <span>Showing {effectiveVolunteers.length} of {totalVolunteersCount || 128} applications</span>
+          <span>
+            Showing {effectiveVolunteers.length} of {totalVolunteersCount || 128} applications
+          </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -384,164 +447,324 @@ export default function AdminGetInvolvedTab({
         </div>
       </div>
 
-      {/* Stacked Card 2: Participation Cards on Public Page */}
-      <div className="bg-white rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#EEEEEE]">
-          <div className="flex items-center gap-2">
-            <Eye className="w-4 h-4 text-[#FB7336]" />
-            <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-              Participation Cards on Public Page
-            </h3>
+      {/* =========================================================================
+          SECTION 2: Participation Cards on Public Page (Full-Width Card)
+          ========================================================================= */}
+      <div className="w-full bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EEEEEE] gap-4">
+          <div className="flex items-center gap-3">
+            <GradientIconBox icon={Sparkles} size="md" />
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                  Ways to Support &amp; Participation Cards
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FFF0E8] text-[#FB7336] text-xs font-semibold border border-[#FB7336]/20">
+                  {localCards.length} Live Pathways
+                </span>
+              </div>
+              <p className="text-xs text-[#666666] mt-0.5">
+                Manage volunteer, contribution, CSR, and advocacy cards displayed on /get-involved
+              </p>
+            </div>
           </div>
 
-          <a
-            href="/get-involved"
-            target="_blank"
-            rel="noreferrer"
-            className="font-bold text-xs text-[#FB7336] hover:underline inline-flex items-center gap-1"
-          >
-            <span>Edit Section</span>
-            <span>&rarr;</span>
-          </a>
+          <div className="flex items-center gap-2.5 self-end sm:self-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleAddCard}
+              className="flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Add Pathway Card</span>
+            </Button>
+
+            {/* Exactly ONE top-right Save Section */}
+            {savedSection === 'cards' ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                Saved &amp; Live
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => handleSaveSection('cards')}
+                disabled={savingSection === 'cards'}
+                className="flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                {savingSection === 'cards' ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 stroke-[2]" />
+                    <span>Save Section</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </div>
 
+        {/* Dynamic Card Rows */}
         <div className="space-y-3">
-          {effectiveCards.map((card) => (
-            <div
-              key={card.id}
-              className="p-3.5 rounded-xl border border-[#EEEEEE] bg-[#FFF9F5] flex items-center justify-between gap-3 hover:border-[#FB7336]/30 transition-all"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-[#FFF0E8] text-[#FB7336] flex items-center justify-center shrink-0 border border-[#FB7336]/20">
-                  {card.icon === 'Users' ? (
-                    <Users className="w-4 h-4" />
-                  ) : card.icon === 'Heart' ? (
-                    <Heart className="w-4 h-4" />
-                  ) : (
-                    <Sparkles className="w-4 h-4" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <h4 className="font-bold text-xs text-[#242424]">
-                    {card.title}
-                  </h4>
-                  <p className="text-[11px] text-[#666666] mt-0.5 truncate">
-                    {card.subtitle}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setEditingParticipationCard({ ...card })}
-                className="p-1.5 rounded-lg border border-[#EEEEEE] bg-white text-[#666666] hover:text-[#FB7336] hover:border-[#FB7336] shadow-xs transition-colors shrink-0 cursor-pointer"
-                title="Edit Card"
+          {localCards.map((card, index) => {
+            const isEditing = editingCardId === card.id;
+            return (
+              <div
+                key={card.id || index}
+                className="p-4 rounded-xl border border-[#EEEEEE] bg-[#FFF9F5] transition-all hover:border-[#FB7336]/30 shadow-xs"
               >
-                <Edit3 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
+                {isEditing ? (
+                  /* Expanded Inline Editor */
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between pb-2 border-b border-[#EEEEEE]">
+                      <span className="text-xs font-bold text-[#FB7336]">
+                        Edit Card #{index + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCardId(null)}
+                        className="p-1 text-gray-400 hover:text-[#242424] rounded-lg"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#666666] mb-1">
+                          Card Title
+                        </label>
+                        <input
+                          type="text"
+                          value={card.title || ''}
+                          onChange={(e) => handleCardChange(card.id, 'title', e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-[#EEEEEE] bg-white text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#666666] mb-1">
+                          Tag / Pill Label
+                        </label>
+                        <input
+                          type="text"
+                          value={card.tag || ''}
+                          onChange={(e) => handleCardChange(card.id, 'tag', e.target.value)}
+                          placeholder="e.g. ON-GROUND ACTION"
+                          className="w-full px-3 py-2 rounded-xl border border-[#EEEEEE] bg-white text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#666666] mb-1">
+                        Subtitle / Description
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={card.subtitle || ''}
+                        onChange={(e) => handleCardChange(card.id, 'subtitle', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[#EEEEEE] bg-white text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCard(card.id)}
+                        className="text-xs font-semibold text-red-500 hover:text-red-700 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Card</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCardId(null)}
+                        className="px-3.5 py-1.5 rounded-xl bg-[#242424] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Done Editing
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* Compact Preview Row */
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#FFF0E8] text-[#FB7336] flex items-center justify-center shrink-0 border border-[#FB7336]/20">
+                        {card.icon === 'Heart' ? (
+                          <Heart className="w-5 h-5" />
+                        ) : card.icon === 'HeartHandshake' ? (
+                          <HeartHandshake className="w-5 h-5" />
+                        ) : card.icon === 'Volume2' ? (
+                          <Volume2 className="w-5 h-5" />
+                        ) : (
+                          <Users className="w-5 h-5" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-bold text-xs sm:text-sm text-[#242424] truncate">
+                            {card.title}
+                          </h4>
+                          {card.tag && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[10px] font-bold border border-[#FB7336]/20">
+                              {card.tag}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#666666] mt-0.5 line-clamp-1">
+                          {card.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCardId(card.id)}
+                        className="p-2 rounded-xl border border-[#EEEEEE] bg-white text-[#666666] hover:text-[#FB7336] hover:border-[#FB7336] shadow-xs transition-colors cursor-pointer"
+                        title="Edit Card"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCard(card.id)}
+                        className="p-2 rounded-xl border border-[#EEEEEE] bg-white text-gray-400 hover:text-red-500 hover:border-red-200 shadow-xs transition-colors cursor-pointer"
+                        title="Delete Card"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Stacked Card 3: Registration Settings */}
-      <div className="bg-white rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-[#EEEEEE]">
-          <SlidersHorizontal className="w-4 h-4 text-[#FB7336]" />
-          <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-            Registration Settings
-          </h3>
+      {/* =========================================================================
+          SECTION 3: Registration Settings & Controls (Full-Width Card)
+          ========================================================================= */}
+      <div className="w-full bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EEEEEE] gap-4">
+          <div className="flex items-center gap-3">
+            <GradientIconBox icon={SlidersHorizontal} size="md" />
+            <div>
+              <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
+                Volunteer Registration Settings &amp; Policies
+              </h3>
+              <p className="text-xs text-[#666666] mt-0.5">
+                Configure auto-welcome emails, ID screening requirements, and public intake state
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 self-end sm:self-auto">
+            {savedSection === 'settings' ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                Saved &amp; Live
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => handleSaveSection('settings')}
+                disabled={savingSection === 'settings'}
+                className="flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                {savingSection === 'settings' ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 stroke-[2]" />
+                    <span>Save Section</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Setting 1 */}
-          <div className="p-3.5 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] flex items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] flex items-center justify-between gap-3 shadow-xs">
             <div className="space-y-0.5">
-              <p className="text-xs font-bold text-[#242424]">
-                Accept Volunteer Applications
-              </p>
-              <p className="text-[11px] text-[#888888]">
-                Public form open on /get-involved
-              </p>
+              <p className="text-xs font-bold text-[#242424]">Accept Volunteer Applications</p>
+              <p className="text-[11px] text-[#888888]">Public intake open on /get-involved</p>
             </div>
             <button
               type="button"
-              onClick={() => toggleVolunteerRegSetting('acceptApplications')}
+              onClick={() => toggleSetting('acceptApplications')}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                effectiveSettings.acceptApplications
+                localSettings.acceptApplications
                   ? 'bg-gradient-to-r from-[#FB7336] to-[#FCC241]'
                   : 'bg-gray-200'
               }`}
               role="switch"
-              aria-checked={effectiveSettings.acceptApplications}
+              aria-checked={localSettings.acceptApplications}
             >
               <span
                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  effectiveSettings.acceptApplications
-                    ? 'translate-x-5'
-                    : 'translate-x-0'
+                  localSettings.acceptApplications ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
             </button>
           </div>
 
           {/* Setting 2 */}
-          <div className="p-3.5 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] flex items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] flex items-center justify-between gap-3 shadow-xs">
             <div className="space-y-0.5">
-              <p className="text-xs font-bold text-[#242424]">
-                Auto-Send Welcome Email
-              </p>
-              <p className="text-[11px] text-[#888888]">
-                Send orientation guide &amp; WhatsApp invite
-              </p>
+              <p className="text-xs font-bold text-[#242424]">Auto-Send Welcome Email</p>
+              <p className="text-[11px] text-[#888888]">Send orientation packet &amp; community guide</p>
             </div>
             <button
               type="button"
-              onClick={() => toggleVolunteerRegSetting('autoSendWelcomeEmail')}
+              onClick={() => toggleSetting('autoSendWelcomeEmail')}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                effectiveSettings.autoSendWelcomeEmail
+                localSettings.autoSendWelcomeEmail
                   ? 'bg-gradient-to-r from-[#FB7336] to-[#FCC241]'
                   : 'bg-gray-200'
               }`}
               role="switch"
-              aria-checked={effectiveSettings.autoSendWelcomeEmail}
+              aria-checked={localSettings.autoSendWelcomeEmail}
             >
               <span
                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  effectiveSettings.autoSendWelcomeEmail
-                    ? 'translate-x-5'
-                    : 'translate-x-0'
+                  localSettings.autoSendWelcomeEmail ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
             </button>
           </div>
 
           {/* Setting 3 */}
-          <div className="p-3.5 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] flex items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] flex items-center justify-between gap-3 shadow-xs">
             <div className="space-y-0.5">
-              <p className="text-xs font-bold text-[#242424]">
-                Require Police / ID Verification
-              </p>
-              <p className="text-[11px] text-[#888888]">
-                For on-ground child welfare activities
-              </p>
+              <p className="text-xs font-bold text-[#242424]">Require ID / Verification</p>
+              <p className="text-[11px] text-[#888888]">Mandatory for on-ground child welfare</p>
             </div>
             <button
               type="button"
-              onClick={() => toggleVolunteerRegSetting('requireVerification')}
+              onClick={() => toggleSetting('requireVerification')}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                effectiveSettings.requireVerification
+                localSettings.requireVerification
                   ? 'bg-gradient-to-r from-[#FB7336] to-[#FCC241]'
                   : 'bg-gray-200'
               }`}
               role="switch"
-              aria-checked={effectiveSettings.requireVerification}
+              aria-checked={localSettings.requireVerification}
             >
               <span
                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  effectiveSettings.requireVerification
-                    ? 'translate-x-5'
-                    : 'translate-x-0'
+                  localSettings.requireVerification ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
             </button>
@@ -549,11 +772,13 @@ export default function AdminGetInvolvedTab({
         </div>
       </div>
 
-      {/* Stacked Card 4: Community Snapshot */}
-      <div className="bg-white rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-4">
+      {/* =========================================================================
+          SECTION 4: Community Impact Cohort Snapshot (Full-Width Card)
+          ========================================================================= */}
+      <div className="w-full bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[#EEEEEE]">
           <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-            Community Snapshot
+            Community Snapshot &amp; Growth
           </h3>
           <span className="px-2.5 py-0.5 rounded-full bg-[#FFF0E8] text-[#FB7336] text-xs font-semibold border border-[#FB7336]/20">
             Active Cohort
@@ -561,85 +786,38 @@ export default function AdminGetInvolvedTab({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Metric 1 */}
           <div className="p-4 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1">
             <p className="font-['Arial',_Helvetica,_sans-serif] font-bold text-2xl text-[#242424]">
               {totalVolunteersCount || 128}
             </p>
             <p className="text-xs text-[#666666]">Total Applied</p>
-            <p className="text-[11px] font-semibold text-emerald-600 pt-1">
-              +12% this month
-            </p>
+            <p className="text-[11px] font-semibold text-emerald-600 pt-1">+12% this month</p>
           </div>
 
-          {/* Metric 2 */}
           <div className="p-4 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1">
             <p className="font-['Arial',_Helvetica,_sans-serif] font-bold text-2xl text-[#242424]">
               {activeVolunteersCount || 106}
             </p>
             <p className="text-xs text-[#666666]">Active Volunteers</p>
-            <p className="text-[11px] font-semibold text-emerald-600 pt-1">
-              Verified on-ground
-            </p>
+            <p className="text-[11px] font-semibold text-emerald-600 pt-1">Verified on-ground</p>
           </div>
 
-          {/* Metric 3 */}
           <div className="p-4 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1">
             <p className="font-['Arial',_Helvetica,_sans-serif] font-bold text-2xl text-[#242424]">
               {pendingVolunteersCount || 14}
             </p>
             <p className="text-xs text-[#666666]">Pending Review</p>
-            <p className="text-[11px] font-semibold text-amber-600 pt-1">
-              Action needed
-            </p>
+            <p className="text-[11px] font-semibold text-amber-600 pt-1">Action needed</p>
           </div>
 
-          {/* Metric 4 */}
           <div className="p-4 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1">
             <p className="font-['Arial',_Helvetica,_sans-serif] font-bold text-2xl text-[#242424]">
               94%
             </p>
             <p className="text-xs text-[#666666]">Retention Rate</p>
-            <p className="text-[11px] font-semibold text-[#FB7336] pt-1">
-              6-month active
-            </p>
+            <p className="text-[11px] font-semibold text-[#FB7336] pt-1">6-month active</p>
           </div>
         </div>
-      </div>
-
-      {/* Stacked Card 5: Sync & Status Footer Card */}
-      <div className="bg-white rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#EEEEEE]">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Synced &amp; Live</span>
-          </span>
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-        </div>
-
-        <div className="space-y-2 text-xs">
-          <div className="flex items-center justify-between py-1 border-b border-[#F5F5F5]">
-            <span className="text-[#888888]">Last sync:</span>
-            <span className="font-semibold text-[#242424]">Today, 11:45 AM IST</span>
-          </div>
-          <div className="flex items-center justify-between py-1 border-b border-[#F5F5F5]">
-            <span className="text-[#888888]">Admin:</span>
-            <span className="font-semibold text-[#242424]">Lead Admin (Aarav Verma)</span>
-          </div>
-          <div className="flex items-center justify-between py-1">
-            <span className="text-[#888888]">Public Route:</span>
-            <span className="font-mono text-[#FB7336] font-semibold">/get-involved</span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleDiscardVolunteerSettings}
-          className="w-full py-2.5 rounded-xl bg-[#FFF0E8] text-[#FB7336] text-xs font-semibold border border-[#FB7336]/20 hover:bg-[#FB7336] hover:text-white transition-colors flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Discard Unsaved Changes</span>
-        </button>
       </div>
     </div>
   );

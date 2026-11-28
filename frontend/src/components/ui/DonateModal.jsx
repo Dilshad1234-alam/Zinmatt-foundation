@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useDonateModal } from '../../context/DonateModalContext';
 import BrandLogo from './BrandLogo';
 import Button from './Button';
@@ -18,16 +19,74 @@ import {
   QrCode,
 } from 'lucide-react';
 
-export default function DonateModal() {
-  const { isOpen, closeDonateModal, modalOptions } = useDonateModal();
+// Error boundary specifically for the DonateModal to prevent any modal glitch from affecting public pages
+class DonateModalErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
 
-  const causes = [
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err) {
+    console.warn('[DonateModalBoundary caught an error]:', err);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return null;
+    }
+    return this.props.children;
+  }
+}
+
+function DonateModalContent() {
+  const { isOpen, closeDonateModal, modalOptions } = useDonateModal();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const [causes, setCauses] = useState([
     { id: 'General Fund', label: 'General Fund', desc: 'Where most needed across all missions' },
     { id: 'Free Education', label: 'Free Education', desc: 'School kits, bags & digital learning tools' },
     { id: 'Visually Impaired Care', label: 'Visually Impaired', desc: 'Braille readers & assistive kits' },
     { id: 'Elderly Welfare', label: 'Elderly Welfare', desc: 'Doorstep health camps & nutritious rations' },
     { id: 'Clean Environment', label: 'Clean Environment', desc: 'Civic cleanups & urban tree plantations' },
-  ];
+  ]);
+
+  // Load live causes from MongoDB
+  useEffect(() => {
+    let isMounted = true;
+    api
+      .get('/api/initiatives')
+      .then((res) => {
+        const items = res?.initiatives || res?.items;
+        if (isMounted && Array.isArray(items) && items.length > 0) {
+          const dynamicCauses = [
+            { id: 'General Fund', label: 'General Fund', desc: 'Where most needed across all missions' },
+            ...items
+              .map((it) => {
+                if (!it) return null;
+                const label = typeof it === 'string' ? it : (it.title || it.name || it.categoryTitle || '');
+                if (!label) return null;
+                const desc = typeof it === 'object' ? (it.subtitle || it.description || 'Targeted grassroots initiative') : 'Targeted grassroots initiative';
+                return { id: label, label, desc };
+              })
+              .filter(Boolean),
+          ];
+          setCauses(dynamicCauses);
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const presetAmounts = [500, 1200, 2500, 5000];
 
@@ -47,6 +106,7 @@ export default function DonateModal() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync initial modal options whenever modal opens
   useEffect(() => {
@@ -54,8 +114,9 @@ export default function DonateModal() {
       if (modalOptions?.cause) setCause(modalOptions.cause);
       if (modalOptions?.frequency) setFrequency(modalOptions.frequency);
       if (modalOptions?.amount) {
-        setAmount(modalOptions.amount);
-        setCustomAmountInput(presetAmounts.includes(modalOptions.amount) ? '' : String(modalOptions.amount));
+        const numAmount = Number(modalOptions.amount) || 1200;
+        setAmount(numAmount);
+        setCustomAmountInput(presetAmounts.includes(numAmount) ? '' : String(numAmount));
       }
       setIsSubmitted(false);
       setReceipt(null);
@@ -63,7 +124,9 @@ export default function DonateModal() {
     }
   }, [isOpen, modalOptions]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted || typeof document === 'undefined' || !document.body) {
+    return null;
+  }
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -109,8 +172,6 @@ export default function DonateModal() {
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -190,22 +251,28 @@ export default function DonateModal() {
     return 'Delivers essential nutritional food packets and direct field medical kits to underserved families.';
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/65 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={closeDonateModal}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-hidden select-text text-left"
     >
+      {/* Full-viewport dim and backdrop blur */}
+      <div
+        className="fixed inset-0 z-[9998] bg-[#242424]/45 backdrop-blur-md transition-all duration-200"
+        onClick={closeDonateModal}
+        aria-hidden="true"
+      />
+
       {/* Modal Card Box */}
       <div
-        className="relative w-full max-w-lg rounded-2xl bg-[#FFFFFF] border border-[#EEEEEE] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden select-text text-left"
+        className="relative z-[9999] w-full max-w-lg rounded-2xl bg-[#FFFFFF] border border-[#EEEEEE] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden select-text text-left"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Header Strip */}
         <div className="bg-gradient-to-r from-[#FFF9F5] via-[#FFF0E8] to-[#FFF9F5] border-b border-[#EEEEEE] px-5 py-4 sm:px-6 sm:py-5 flex items-start justify-between relative shrink-0">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 border border-[#FB7336]/25 text-[#FB7336] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider mb-1.5 shadow-2xs">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 border border-[#FB7336]/25 text-[#FB7336] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider mb-1.5 shadow-xs">
               <Sparkles className="w-3 h-3 text-[#FB7336]" />
               <span>SECURE 80G DONATION PLEDGE</span>
             </div>
@@ -262,7 +329,7 @@ export default function DonateModal() {
                     }`}
                   >
                     <span>Monthly Support</span>
-                    <span className="text-[10px] bg-[#FFF0E8] text-[#FB7336] px-1.5 py-0.2 rounded-md font-extrabold uppercase">
+                    <span className="text-[10px] bg-[#FFF0E8] text-[#FB7336] px-1.5 py-0.5 rounded-md font-extrabold uppercase">
                       Hero
                     </span>
                   </button>
@@ -276,27 +343,29 @@ export default function DonateModal() {
                     Choose a Cause
                   </label>
                   <span className="text-[11px] font-medium text-[#FB7336]">
-                    {causes.find((c) => c.id === cause)?.label}
+                    {Array.isArray(causes) ? (causes.find((c) => c && c.id === cause)?.label || cause || 'General Fund') : 'General Fund'}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {causes.map((c) => {
-                    const isSelected = cause === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setCause(c.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer select-none border ${
-                          isSelected
-                            ? 'bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] border-transparent shadow-xs scale-[1.02]'
-                            : 'bg-[#FFFFFF] text-[#666666] border-[#EEEEEE] hover:border-[#FB7336]/40 hover:text-[#242424]'
-                        }`}
-                      >
-                        {c.label}
-                      </button>
-                    );
-                  })}
+                  {Array.isArray(causes) &&
+                    causes.map((c) => {
+                      if (!c || !c.id) return null;
+                      const isSelected = cause === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setCause(c.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer select-none border ${
+                            isSelected
+                              ? 'bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] border-transparent shadow-xs scale-[1.02]'
+                              : 'bg-[#FFFFFF] text-[#666666] border-[#EEEEEE] hover:border-[#FB7336]/40 hover:text-[#242424]'
+                          }`}
+                        >
+                          {c.label || c.id}
+                        </button>
+                      );
+                    })}
                 </div>
               </div>
 
@@ -307,7 +376,7 @@ export default function DonateModal() {
                     Donation Amount (INR)
                   </label>
                   <span className="text-xs font-bold text-[#FB7336]">
-                    ₹{amount.toLocaleString('en-IN')}
+                    ₹{Number(amount || 0).toLocaleString('en-IN')}
                   </span>
                 </div>
 
@@ -326,7 +395,7 @@ export default function DonateModal() {
                             : 'bg-white text-[#242424] border-[#EEEEEE] hover:border-[#FB7336]/40 hover:bg-[#FFF9F5]'
                         }`}
                       >
-                        ₹{val.toLocaleString('en-IN')}
+                        ₹{Number(val || 0).toLocaleString('en-IN')}
                       </button>
                     );
                   })}
@@ -354,7 +423,7 @@ export default function DonateModal() {
                 {/* Dynamic Impact Indicator */}
                 <div className="mt-2 p-2.5 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] flex items-start gap-2 text-xs text-[#666666]">
                   <Heart className="w-3.5 h-3.5 text-[#FB7336] flex-shrink-0 mt-0.5 fill-[#FB7336]/30" />
-                  <span className="leading-snug">{getAmountImpactText(amount)}</span>
+                  <span className="leading-snug">{getAmountImpactText(Number(amount || 0))}</span>
                 </div>
               </div>
 
@@ -370,7 +439,7 @@ export default function DonateModal() {
                     type="text"
                     name="fullName"
                     placeholder="Full Legal Name *"
-                    value={formData.fullName}
+                    value={formData.fullName || ''}
                     onChange={handleInputChange}
                     className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#242424] placeholder-gray-400 focus:outline-none transition-colors ${
                       errors.fullName
@@ -389,7 +458,7 @@ export default function DonateModal() {
                     type="email"
                     name="email"
                     placeholder="Email Address (for 80G receipt) *"
-                    value={formData.email}
+                    value={formData.email || ''}
                     onChange={handleInputChange}
                     className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#242424] placeholder-gray-400 focus:outline-none transition-colors ${
                       errors.email
@@ -409,7 +478,7 @@ export default function DonateModal() {
                       type="tel"
                       name="phone"
                       placeholder="Phone / WhatsApp Number *"
-                      value={formData.phone}
+                      value={formData.phone || ''}
                       onChange={handleInputChange}
                       className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#242424] placeholder-gray-400 focus:outline-none transition-colors ${
                         errors.phone
@@ -427,7 +496,7 @@ export default function DonateModal() {
                       type="text"
                       name="cityState"
                       placeholder="City / State (Optional)"
-                      value={formData.cityState}
+                      value={formData.cityState || ''}
                       onChange={handleInputChange}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] text-sm text-[#242424] placeholder-gray-400 focus:border-[#FB7336] focus:ring-2 focus:ring-[#FB7336]/20 focus:outline-none transition-colors"
                     />
@@ -441,7 +510,7 @@ export default function DonateModal() {
                     name="panNumber"
                     maxLength={10}
                     placeholder="PAN Card Number (Optional — required for 80G tax benefit)"
-                    value={formData.panNumber}
+                    value={formData.panNumber || ''}
                     onChange={handleInputChange}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] text-sm text-[#242424] uppercase placeholder-gray-400 focus:border-[#FB7336] focus:ring-2 focus:ring-[#FB7336]/20 focus:outline-none transition-colors"
                   />
@@ -455,7 +524,7 @@ export default function DonateModal() {
                   <input
                     type="checkbox"
                     name="wantsTaxReceipt"
-                    checked={formData.wantsTaxReceipt}
+                    checked={!!formData.wantsTaxReceipt}
                     onChange={handleInputChange}
                     className="mt-0.5 rounded text-[#FB7336] focus:ring-[#FB7336] border-[#EEEEEE]"
                   />
@@ -481,7 +550,7 @@ export default function DonateModal() {
                     </div>
                   ) : (
                     <>
-                      <span>Proceed to Donate ₹{amount.toLocaleString('en-IN')}</span>
+                      <span>Proceed to Donate ₹{Number(amount || 0).toLocaleString('en-IN')}</span>
                       <ArrowRight className="w-4 h-4 ml-1" />
                     </>
                   )}
@@ -508,7 +577,7 @@ export default function DonateModal() {
                   Donation Pledge Initiated!
                 </h3>
                 <p className="text-xs text-emerald-800 max-w-sm mx-auto leading-relaxed">
-                  Thank you, <span className="font-bold text-emerald-950">{receipt?.donorName}</span>. Your pledge reference has been generated.
+                  Thank you, <span className="font-bold text-emerald-950">{receipt?.donorName || formData.fullName || 'Generous Supporter'}</span>. Your pledge reference has been generated.
                 </p>
               </div>
 
@@ -522,14 +591,14 @@ export default function DonateModal() {
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
                     <span className="text-[#666666] block">Selected Cause:</span>
-                    <span className="font-bold text-[#242424]">{receipt?.cause}</span>
+                    <span className="font-bold text-[#242424]">{receipt?.cause || cause}</span>
                   </div>
                   <div>
                     <span className="text-[#666666] block">Contribution Amount:</span>
                     <span className="font-bold text-[#FB7336] text-sm">
-                      ₹{receipt?.amount.toLocaleString('en-IN')}{' '}
+                      ₹{Number(receipt?.amount || amount || 0).toLocaleString('en-IN')}{' '}
                       <span className="text-[10px] font-normal text-[#666666]">
-                        ({receipt?.frequency === 'monthly' ? 'Monthly' : 'One-Time'})
+                        ({(receipt?.frequency || frequency) === 'monthly' ? 'Monthly' : 'One-Time'})
                       </span>
                     </span>
                   </div>
@@ -599,7 +668,7 @@ export default function DonateModal() {
                   variant="primary"
                   size="md"
                   onClick={closeDonateModal}
-                  className="w-full justify-center rounded-xl font-bold py-3 text-base shadow-md"
+                  className="w-full justify-center rounded-xl font-bold py-3 text-base shadow-md cursor-pointer"
                 >
                   Done
                 </Button>
@@ -608,6 +677,15 @@ export default function DonateModal() {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
+  );
+}
+
+export default function DonateModal() {
+  return (
+    <DonateModalErrorBoundary>
+      <DonateModalContent />
+    </DonateModalErrorBoundary>
   );
 }

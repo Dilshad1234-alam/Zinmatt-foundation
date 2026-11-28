@@ -9,6 +9,8 @@ import AboutPageConfig from '../models/AboutPageConfig.js';
 import ImpactPageConfig from '../models/ImpactPageConfig.js';
 import GetInvolvedConfig from '../models/GetInvolvedConfig.js';
 import ContactPageConfig from '../models/ContactPageConfig.js';
+import InitiativePageConfig from '../models/InitiativePageConfig.js';
+import GalleryPageConfig from '../models/GalleryPageConfig.js';
 
 const router = express.Router();
 
@@ -302,6 +304,44 @@ router.get('/contact-config', async (req, res) => {
     return res.status(200).json({ success: true, config });
   } catch (error) {
     console.error('[Public Contact Config Error]', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+/**
+ * GET /api/initiative-config & GET /api/initiatives-config
+ */
+const getInitiativesConfigHandler = async (req, res) => {
+  try {
+    let config = await InitiativePageConfig.findOne();
+    if (!config) {
+      const allInitiatives = await Initiative.find().sort({ createdAt: 1 });
+      config = await InitiativePageConfig.create({
+        initiatives: allInitiatives,
+      });
+    }
+    return res.status(200).json({ success: true, config });
+  } catch (error) {
+    console.error('[Public Initiative Config Error]', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+router.get('/initiative-config', getInitiativesConfigHandler);
+router.get('/initiatives-config', getInitiativesConfigHandler);
+
+/**
+ * GET /api/gallery-config
+ */
+router.get('/gallery-config', async (req, res) => {
+  try {
+    let config = await GalleryPageConfig.findOne();
+    if (!config) {
+      config = await GalleryPageConfig.create({});
+    }
+    return res.status(200).json({ success: true, config });
+  } catch (error) {
+    console.error('[Public Gallery Config Error]', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 });

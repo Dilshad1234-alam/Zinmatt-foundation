@@ -34,6 +34,26 @@ import {
  * 4. Final Call to Action Banner & Global Footer
  */
 export default function ContactUs() {
+  const [contactConfig, setContactConfig] = useState(null);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    api
+      .get('/api/contact-config')
+      .then((res) => {
+        const cfg = res?.config || res?.data?.config;
+        if (isMounted && cfg) {
+          setContactConfig(cfg);
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load contact-config:', err.message);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Inquiry Form State
   const [formData, setFormData] = useState({
     fullName: '',
@@ -126,12 +146,12 @@ export default function ContactUs() {
           {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
           <div className="absolute inset-0 z-0">
             <img
-              src="https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1920&q=80"
+              src="https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"
               alt="Community contact and collaboration"
               className="w-full h-full object-cover object-center brightness-95 saturate-105"
               onError={(e) => {
                 e.currentTarget.src =
-                  'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1920&q=80';
+                  'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
               }}
             />
             {/* Subtle clear scrim - no heavy black blur */}
@@ -178,10 +198,10 @@ export default function ContactUs() {
                     For inquiries, partnerships, and general correspondence.
                   </p>
                   <a
-                    href="mailto:contact@zinmattfoundation.org"
+                    href={`mailto:${contactConfig?.publicInfo?.email || 'contact@zinmattfoundation.org'}`}
                     className="font-bold text-xs sm:text-sm text-[#FB7336] hover:text-[#242424] hover:underline transition-colors break-all"
                   >
-                    contact@zinmattfoundation.org
+                    {contactConfig?.publicInfo?.email || 'contact@zinmattfoundation.org'}
                   </a>
                 </div>
                 <div className="w-full">
@@ -208,10 +228,10 @@ export default function ContactUs() {
                     Speak directly with our community outreach coordinators.
                   </p>
                   <a
-                    href="tel:+9101145678900"
+                    href={`tel:${(contactConfig?.publicInfo?.phone || '+9101145678900').replace(/[^0-9+]/g, '')}`}
                     className="font-bold text-xs sm:text-sm text-[#FB7336] hover:text-[#242424] hover:underline transition-colors"
                   >
-                    +91 (011) 4567-8900
+                    {contactConfig?.publicInfo?.phone || '+91 (011) 4567-8900'}
                   </a>
                 </div>
                 <div className="w-full">
@@ -238,12 +258,12 @@ export default function ContactUs() {
                     Fast assistance for volunteering &amp; urgent field coordination.
                   </p>
                   <a
-                    href="https://wa.me/9101145678900"
+                    href={`https://wa.me/${(contactConfig?.publicInfo?.phone || '9101145678900').replace(/[^0-9]/g, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-bold text-xs sm:text-sm text-[#FB7336] hover:text-[#242424] hover:underline transition-colors"
                   >
-                    +91 (011) 4567-8900
+                    {contactConfig?.publicInfo?.phone || '+91 (011) 4567-8900'}
                   </a>
                 </div>
                 <div className="w-full">
@@ -266,8 +286,8 @@ export default function ContactUs() {
                   <h3 className="font-['Arial',_Helvetica,_sans-serif] text-lg sm:text-xl font-bold text-[#242424] mb-1.5">
                     Visit Our Office
                   </h3>
-                  <p className="font-['Inter',_sans-serif] text-xs sm:text-sm text-[#666666] leading-relaxed mb-1">
-                    Connaught Place, New Delhi &amp; Regional Hubs
+                  <p className="font-['Inter',_sans-serif] text-xs sm:text-sm text-[#666666] leading-relaxed mb-1 line-clamp-2">
+                    {contactConfig?.publicInfo?.address || 'Connaught Place, New Delhi & Regional Hubs'}
                   </p>
                   <p className="font-semibold text-[11px] sm:text-xs text-[#242424] mb-2">
                     Open for scheduled consultations

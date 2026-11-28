@@ -127,7 +127,12 @@ export default function AdminDonationsTab({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDeleteDonation(don._id)}
+                        onClick={() =>
+                          handleDeleteDonation(
+                            don._id,
+                            don.donorName || don.fullName || don.referenceId || 'this donation record'
+                          )
+                        }
                         title="Delete Record"
                         className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
                       >

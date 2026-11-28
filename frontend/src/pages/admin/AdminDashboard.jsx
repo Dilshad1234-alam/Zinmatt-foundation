@@ -12,6 +12,9 @@ import AdminHomeTab from './AdminHomeTab';
 import AdminAboutUsTab from './AdminAboutUsTab';
 import AdminInitiativesTab from './AdminInitiativesTab';
 import AdminImpactTab from './AdminImpactTab';
+import AppErrorBoundary from '../../components/ui/AppErrorBoundary';
+import { defaultAboutConfig } from '../../lib/defaultAboutConfig';
+import { DeleteConfirmProvider, useDeleteConfirm } from '../../components/ui/DeleteConfirmModal';
 
 import {
   LayoutDashboard,
@@ -83,8 +86,17 @@ import {
  * Hidden route: /admin (Protected by session check)
  * Full-stack connected to real MongoDB persistence via /api/admin/* endpoints.
  */
-export default function AdminDashboard() {
+export default function AdminDashboard(props) {
+  return (
+    <DeleteConfirmProvider>
+      <AdminDashboardContent {...props} />
+    </DeleteConfirmProvider>
+  );
+}
+
+function AdminDashboardContent() {
   const navigate = useNavigate();
+  const { confirmDelete } = useDeleteConfirm();
 
   // 1. Session Verification State
   const [adminUser, setAdminUser] = useState(null);
@@ -107,265 +119,21 @@ export default function AdminDashboard() {
 
   // 4. Live Statistics State
   const [stats, setStats] = useState({
-    volunteers: 1248,
-    recentVolunteers: 24,
-    coreCauses: 4,
-    enquiries: 18,
-    unreadEnquiries: 5,
-    galleryMoments: 342,
-    donations: 120,
-    verifiedDonations: 95,
-    totalDonationsAmount: 450000,
+    volunteers: 0,
+    recentVolunteers: 0,
+    coreCauses: 0,
+    enquiries: 0,
+    unreadEnquiries: 0,
+    galleryMoments: 0,
+    donations: 0,
+    verifiedDonations: 0,
+    totalDonationsAmount: 0,
   });
 
-  // 5. Data Collections State
-  const [records, setRecords] = useState([
-    {
-      id: 'vol-1',
-      _id: 'vol-1',
-      name: 'Aarav Sharma',
-      email: 'aarav.sharma@gmail.com',
-      phone: '+91 98112 43210',
-      initials: 'AS',
-      initiative: 'Free Education',
-      preferredCause: 'Free Education',
-      type: 'Volunteer',
-      status: 'Approved',
-      date: 'Oct 15, 2024',
-      message: 'Experienced elementary math tutor offering 8 hours/week for weekend rural learning centers in Delhi NCR.',
-    },
-    {
-      id: 'vol-2',
-      _id: 'vol-2',
-      name: 'Priyanka Nair',
-      email: 'priyanka.nair@outlook.com',
-      phone: '+91 98450 12345',
-      initials: 'PN',
-      initiative: 'Visually Impaired Support',
-      preferredCause: 'Visually Impaired Support',
-      type: 'Volunteer',
-      status: 'Pending',
-      date: 'Oct 14, 2024',
-      message: 'Accessibility researcher interested in tactile learning materials and audio-book cataloging.',
-    },
-    {
-      id: 'vol-3',
-      _id: 'vol-3',
-      name: 'Devendra Patil',
-      email: 'd.patil@rediffmail.com',
-      phone: '+91 97234 56789',
-      initials: 'DP',
-      initiative: 'Elderly Care',
-      preferredCause: 'Elderly Care',
-      type: 'Volunteer',
-      status: 'Approved',
-      date: 'Oct 12, 2024',
-      message: 'Passionate community caregiver offering weekly visits, emotional companionship, and nutrition supplies.',
-    },
-    {
-      id: 'vol-4',
-      _id: 'vol-4',
-      name: 'Ananya Sen',
-      email: 'ananya.sen@techcorp.in',
-      phone: '+91 99887 76655',
-      initials: 'AS',
-      initiative: 'Clean Environment',
-      preferredCause: 'Clean Environment',
-      type: 'Volunteer',
-      status: 'Approved',
-      date: 'Oct 11, 2024',
-      message: 'Environmental volunteer helping lead monthly community riverbank cleanup drives and tree plantations.',
-    },
-    {
-      id: 'vol-5',
-      _id: 'vol-5',
-      name: 'Vikram Joshi',
-      email: 'vikram.joshi@gmail.com',
-      phone: '+91 91234 11223',
-      initials: 'VJ',
-      initiative: 'Free Education',
-      preferredCause: 'Free Education',
-      type: 'Volunteer',
-      status: 'Pending',
-      date: 'Oct 09, 2024',
-      message: 'College student ready to conduct weekend literacy sessions and sports camps for underserved youth.',
-    },
-    {
-      id: 'enq-1',
-      _id: 'enq-1',
-      name: 'Rahul Kapoor',
-      email: 'rahul.kapoor@gmail.com',
-      phone: '+91 98111 22334',
-      initials: 'RK',
-      avatarBg: 'bg-[#FFF0E8] text-[#FB7336]',
-      topic: 'Volunteering',
-      initiative: 'Volunteering',
-      type: 'Enquiry',
-      status: 'Unread',
-      date: 'Oct 16, 2024',
-      message: 'Interested in leading weekend youth education drives and sports camps across Delhi NCR learning centers.',
-    },
-    {
-      id: 'enq-2',
-      _id: 'enq-2',
-      name: 'Dr. Shalini Mehta',
-      email: 'shalini.m@apollohealth.org',
-      phone: '+91 97234 56789',
-      initials: 'SM',
-      avatarBg: 'bg-[#F3E8FF] text-[#9333EA]',
-      topic: 'Education Support',
-      initiative: 'Education Support',
-      type: 'Enquiry',
-      status: 'Replied',
-      date: 'Oct 15, 2024',
-      message: 'Inquiring regarding institutional partnership for audio-books and Braille learning kits distribution in UP and Delhi schools.',
-    },
-    {
-      id: 'enq-3',
-      _id: 'enq-3',
-      name: 'Arvind Kumar',
-      email: 'arvind.k@tatatrusts.org',
-      phone: '+91 98450 11223',
-      initials: 'AK',
-      avatarBg: 'bg-[#D1FAE5] text-[#059669]',
-      topic: 'Community Partnership',
-      initiative: 'Community Partnership',
-      type: 'Enquiry',
-      status: 'Replied',
-      date: 'Oct 14, 2024',
-      message: 'Corporate CSR partnership discussion for expanding elder care centers, nutritional ration kits, and volunteer healthcare drives.',
-    },
-    {
-      id: 'enq-4',
-      _id: 'enq-4',
-      name: 'Pooja Banerjee',
-      email: 'pooja.b@mdfmail.com',
-      phone: '+91 91234 11223',
-      initials: 'PB',
-      avatarBg: 'bg-[#FEF3C7] text-[#D97706]',
-      topic: 'Elderly Care',
-      initiative: 'Elderly Care',
-      type: 'Enquiry',
-      status: 'Unread',
-      date: 'Oct 12, 2024',
-      message: 'Requesting details for volunteering with senior citizens companionship, weekly care visits, and recreational sessions.',
-    },
-    {
-      id: 'enq-5',
-      _id: 'enq-5',
-      name: 'Nikhil Sharma',
-      email: 'nikhil@infotechmedia.in',
-      phone: '+91 99100 88776',
-      initials: 'NS',
-      avatarBg: 'bg-[#DBEAFE] text-[#2563EB]',
-      topic: 'General Enquiry',
-      initiative: 'General Enquiry',
-      type: 'Enquiry',
-      status: 'Replied',
-      date: 'Oct 10, 2024',
-      message: 'Media inquiry regarding press coverage of upcoming environmental cleanliness drives, tree plantations, and student showcases.',
-    },
-  ]);
-
-  const [donations, setDonations] = useState([
-    {
-      _id: 'don-1',
-      fullName: 'Vikram Malhotra',
-      email: 'vikram.m@techcorp.in',
-      phone: '+91 98765 43210',
-      city: 'Mumbai, MH',
-      panNumber: 'ABCDE1234F',
-      cause: 'Free Education',
-      frequency: 'monthly',
-      amount: 5000,
-      referenceId: 'ZNF-20261125-9821',
-      status: 'verified',
-      createdAt: new Date().toISOString(),
-    },
-    {
-      _id: 'don-2',
-      fullName: 'Sunita Singhania',
-      email: 'sunita.s@heritage.org',
-      phone: '+91 98220 11223',
-      city: 'Delhi NCR',
-      panNumber: 'FGHIJ5678K',
-      cause: 'Elderly Welfare',
-      frequency: 'one-time',
-      amount: 2500,
-      referenceId: 'ZNF-20261125-4512',
-      status: 'verified',
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-    },
-    {
-      _id: 'don-3',
-      fullName: 'Ananya Sharma',
-      email: 'ananya.sharma@gmail.com',
-      phone: '+91 99100 88776',
-      city: 'Bengaluru, KA',
-      panNumber: '',
-      cause: 'Visually Impaired Care',
-      frequency: 'one-time',
-      amount: 1200,
-      referenceId: 'ZNF-20261126-7834',
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    },
-  ]);
-
-  const [initiatives, setInitiatives] = useState([
-    {
-      id: 'init-1',
-      title: 'Education Support',
-      subtitle: 'Rural Learning Centers',
-      tag: 'Education',
-      beneficiaries: '1,200 Children',
-      targetPercent: 85,
-      image: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=600&q=80',
-      description: 'Free education, learning resources, and educational assistance for underprivileged children.',
-      tags: ['Learning Resources', 'Educational Assistance', 'Opportunities'],
-      visible: true,
-      icon: 'GraduationCap',
-    },
-    {
-      id: 'init-2',
-      title: 'Inclusive Child Support',
-      subtitle: 'Audiobooks & Smart Canes',
-      tag: 'Inclusion',
-      beneficiaries: '450 Beneficiaries',
-      targetPercent: 80,
-      image: 'https://images.unsplash.com/photo-1588072432836-e10032774350?auto=format&fit=crop&w=600&q=80',
-      description: 'Care, accessible learning initiatives, and inclusive community opportunities for visually impaired...',
-      tags: ['Visually Impaired Support', 'Accessible Learning', 'Inclusion'],
-      visible: true,
-      icon: 'Eye',
-    },
-    {
-      id: 'init-3',
-      title: 'Elderly Welfare',
-      subtitle: 'Ration & Companionship',
-      tag: 'Care & Aid',
-      beneficiaries: '680 Seniors Supported',
-      targetPercent: 88,
-      image: 'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=600&q=80',
-      description: 'Community care activities promoting dignity, respect, and companionship for senior citizens.',
-      tags: ['Community Care', 'Senior Support', 'Dignity & Companionship'],
-      visible: true,
-      icon: 'Heart',
-    },
-    {
-      id: 'init-4',
-      title: 'Clean Environment',
-      subtitle: 'Waste Segregation & Trees',
-      tag: 'Ecology',
-      beneficiaries: '5,000 Saplings Planted',
-      targetPercent: 75,
-      image: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=600&q=80',
-      description: 'Community cleanliness drives, awareness campaigns, and environmental responsibility initiatives.',
-      tags: ['Cleanliness Drives', 'Awareness Campaigns', 'Green Spaces'],
-      visible: true,
-      icon: 'Sprout',
-    },
-  ]);
+  // 5. Data Collections State (Populated live from MongoDB)
+  const [records, setRecords] = useState([]);
+  const [donations, setDonations] = useState([]);
+  const [initiatives, setInitiatives] = useState([]);
 
   const [initiativeFilter, setInitiativeFilter] = useState('all'); // 'all' | 'published' | 'drafts'
   const [isAddInitiativeModalOpen, setIsAddInitiativeModalOpen] = useState(false);
@@ -380,89 +148,8 @@ export default function AdminDashboard() {
     visible: true,
   });
 
-  const defaultGalleryPhotos = [
-    {
-      id: 'g-1',
-      url: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80',
-      title: 'Joyful Learning at Rural Center',
-      caption: 'Joyful Learning at Rural Center',
-      category: 'Education',
-      date: 'Oct 14, 2024',
-      size: '2.4 MB',
-      views: 687,
-      badge: 'Hero Pinned',
-      isPinned: true,
-    },
-    {
-      id: 'g-2',
-      url: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=600&q=80',
-      title: 'Weekly Senior Wellness & Care',
-      caption: 'Weekly Senior Wellness & Care',
-      category: 'Elderly Care',
-      date: 'Oct 12, 2024',
-      size: '3.1 MB',
-      views: 518,
-      badge: 'Active Story',
-      isPinned: true,
-    },
-    {
-      id: 'g-3',
-      url: 'https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=600&q=80',
-      title: 'Braille & Tactile Learning Session',
-      caption: 'Braille & Tactile Learning Session',
-      category: 'Inclusive Learning',
-      date: 'Oct 08, 2024',
-      size: '1.8 MB',
-      views: 392,
-      badge: 'Standard',
-      isPinned: false,
-    },
-    {
-      id: 'g-4',
-      url: 'https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=600&q=80',
-      title: 'Ward 12 Cleanliness & Green Drive',
-      caption: 'Ward 12 Cleanliness & Green Drive',
-      category: 'Cleanliness Drives',
-      date: 'Oct 02, 2024',
-      size: '2.6 MB',
-      views: 424,
-      badge: 'Standard',
-      isPinned: true,
-    },
-    {
-      id: 'g-5',
-      url: 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=600&q=80',
-      title: 'Youth Volunteer Orientation Drive',
-      caption: 'Youth Volunteer Orientation Drive',
-      category: 'Volunteers',
-      date: 'Sep 28, 2024',
-      size: '4.1 MB',
-      views: 298,
-      badge: 'Standard',
-      isPinned: false,
-    },
-  ];
-
-  const defaultPinnedPhotos = [
-    {
-      id: 'pin-1',
-      title: 'Learning & Book Dist...',
-      category: 'Education',
-      thumbnail: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=200&q=80',
-    },
-    {
-      id: 'pin-2',
-      title: 'Senior Care & Warm...',
-      category: 'Elderly Welfare',
-      thumbnail: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=200&q=80',
-    },
-    {
-      id: 'pin-3',
-      title: 'Green Community An...',
-      category: 'Cleanliness',
-      thumbnail: 'https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=200&q=80',
-    },
-  ];
+  const defaultGalleryPhotos = [];
+  const defaultPinnedPhotos = [];
 
   const [galleryPhotos, setGalleryPhotos] = useState(() => {
     try {
@@ -501,26 +188,7 @@ export default function AdminDashboard() {
   // =========================================================================
   // GET INVOLVED (VOLUNTEERS) STATE
   // =========================================================================
-  const defaultParticipationCards = [
-    {
-      id: 'card-1',
-      title: 'Volunteer With Us',
-      subtitle: 'Contribute your time, skills, and empathy directly on-ground',
-      icon: 'Users',
-    },
-    {
-      id: 'card-2',
-      title: 'Support Our Initiatives',
-      subtitle: 'Participate in resource distribution and community cleanliness drives',
-      icon: 'Heart',
-    },
-    {
-      id: 'card-3',
-      title: 'Spread Awareness',
-      subtitle: 'Help amplify humanitarian stories and invite changemakers to our cause',
-      icon: 'Sparkles',
-    },
-  ];
+  const defaultParticipationCards = [];
 
   const defaultRegistrationSettings = {
     acceptApplications: true,
@@ -800,7 +468,18 @@ export default function AdminDashboard() {
                     : defaultHomeConfig.sectionOrder,
               }));
               if (c.sectionOrder && Array.isArray(c.sectionOrder) && c.sectionOrder.length > 0) {
-                setSectionVisibility(c.sectionOrder);
+                let order = [...c.sectionOrder];
+                if (!order.some((s) => s.id === 'trust_strip')) {
+                  const getInvolvedIdx = order.findIndex((s) => s.id === 'get_involved' || s.id === 'help');
+                  const trustSec = { id: 'trust_strip', number: 6, name: '6. Orange Gradient Trust Strip', label: '6. Orange Gradient Trust Strip', enabled: true, visible: true };
+                  if (getInvolvedIdx !== -1) {
+                    order.splice(getInvolvedIdx + 1, 0, trustSec);
+                  } else {
+                    order.push(trustSec);
+                  }
+                  order = order.map((s, idx) => ({ ...s, number: idx + 1 }));
+                }
+                setSectionVisibility(order);
               }
             }
           })
@@ -811,12 +490,48 @@ export default function AdminDashboard() {
           .then((res) => {
             if (isMounted && res.config) {
               const c = res.config;
+              setAboutConfig((prev) => ({
+                ...defaultAboutConfig,
+                ...prev,
+                ...c,
+                hero: { ...defaultAboutConfig.hero, ...(prev.hero || {}), ...(c.hero || {}) },
+                philosophy: {
+                  ...defaultAboutConfig.philosophy,
+                  ...(prev.philosophy || {}),
+                  ...(c.philosophy || {}),
+                },
+                milestonesSection: {
+                  ...defaultAboutConfig.milestonesSection,
+                  ...(prev.milestonesSection || {}),
+                  ...(c.milestonesSection || {}),
+                },
+                actionPillarsSection: {
+                  ...defaultAboutConfig.actionPillarsSection,
+                  ...(prev.actionPillarsSection || {}),
+                  ...(c.actionPillarsSection || {}),
+                },
+                governance: {
+                  ...defaultAboutConfig.governance,
+                  ...(prev.governance || {}),
+                  ...(c.governance || {}),
+                },
+                teamSection: {
+                  ...defaultAboutConfig.teamSection,
+                  ...(prev.teamSection || {}),
+                  ...(c.teamSection || {}),
+                },
+                bottomCta: {
+                  ...defaultAboutConfig.bottomCta,
+                  ...(prev.bottomCta || {}),
+                  ...(c.bottomCta || {}),
+                },
+              }));
               setAboutData((prev) => ({
                 ...prev,
-                smallAccentLabel: c.banner?.accentLabel ?? prev.smallAccentLabel,
-                pageHeadline: c.banner?.headline ?? prev.pageHeadline,
-                foundationStory: c.banner?.story ?? prev.foundationStory,
-                bannerImage: c.banner?.imageUrl ?? prev.bannerImage,
+                smallAccentLabel: c.hero?.accentLabel || c.banner?.accentLabel || prev.smallAccentLabel,
+                pageHeadline: c.hero?.headline || c.banner?.headline || prev.pageHeadline,
+                foundationStory: c.hero?.subheadline || c.banner?.story || prev.foundationStory,
+                bannerImage: c.hero?.bannerImageUrl || c.banner?.imageUrl || prev.bannerImage,
                 visionText: c.vision?.description ?? prev.visionText,
                 missionText: c.mission?.description ?? prev.missionText,
               }));
@@ -929,7 +644,7 @@ export default function AdminDashboard() {
   };
 
   // =========================================================================
-  // HOME PAGE MANAGER STATE & HANDLERS (Matches image_e4000c.png & image_f26e06.jpg)
+  // HOME PAGE MANAGER STATE & HANDLERS (Matches screenshots 1-5)
   // =========================================================================
   const defaultHomeConfig = {
     hero: {
@@ -941,107 +656,35 @@ export default function AdminDashboard() {
       primaryBtnLabel: 'Support Our Cause',
       secondaryBtnLabel: 'Explore Our Mission',
       heroImage:
-        'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=2000&q=85',
+        'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
       supportersTitle: '+2,500 Supporters & Volunteers',
       supportersSubtitle: 'Standing with our grassroots mission',
-      trustBadges: ['80G Compliant', 'Transparent Reporting', 'Community-First'],
+      trustBadges: ['80G Tax Exempt', '100% Verified Field Programs', 'Transparent Allocation'],
     },
 
     aboutPreview: {
       accentTag: 'ABOUT ZINMATT FOUNDATION',
-      heading: 'Creating Opportunities. Spreading Hope. Building a Better Society.',
+      heading: 'Creating Opportunities. Spreading Hope.',
       paragraph1:
         'ZINMATT Foundation was born out of a relentless belief that sustainable change begins at the grassroots level. By working directly with underserved communities, we dismantle barriers to free education for out-of-school children, deliver specialized tactile learning tools and audio libraries for visually impaired youth, restore dignity to neglected elders through doorstep healthcare, and lead civic cleanliness drives for thriving neighborhoods.',
       paragraph2:
         'Every initiative is built on radical financial transparency, community empowerment, and direct field action ensuring measurable, lasting transformation for thousands of families across India.',
-      ctaLabel: 'Learn More About Us',
-      phoneLabel: 'Call Us:',
-      phoneNumber: '+91 (011) 4567-8900',
+      ctaLabel: 'Discover Our Story',
+      phoneLabel: 'Direct Inquiries',
+      phoneNumber: '+91 98200 12345',
       operationsBadge: 'Direct Grassroots Field Operations • 12+ States',
       archImages: [
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
+        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
         'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
       ],
     },
 
-    initiativesShowcase: {
-      pillTag: 'OUR INITIATIVES',
-      heading: 'What We Do',
-      subheading:
-        'Four core pillars of hope, scaled for measurable impact across underserved communities in India.',
-      cards: [
-        {
-          id: 'init-1',
-          badge: 'Active Program',
-          title: 'Education Support',
-          bullets: [
-            'Learning material & textbook distribution',
-            'Remedial after-school tutoring hubs',
-            'Digital literacy & tablet classrooms',
-          ],
-          imageUrl:
-            'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-        {
-          id: 'init-2',
-          badge: 'Specialized Care',
-          title: 'Inclusive Child Support',
-          bullets: [
-            'Tactile & Braille curriculum toolkits',
-            'Assistive audio device distribution',
-            'Specialized mobility & confidence mentoring',
-          ],
-          imageUrl:
-            'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-        {
-          id: 'init-3',
-          badge: 'Compassion Drive',
-          title: 'Elderly Welfare',
-          bullets: [
-            'Monthly ration & dietary essentials',
-            'Routine geriatric health screenings',
-            'Doorstep emotional companionship visits',
-          ],
-          imageUrl:
-            'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-        {
-          id: 'init-4',
-          badge: 'Civic Action',
-          title: 'Clean Environment',
-          bullets: [
-            'Neighborhood waste clean-up drives',
-            'Waste segregation & recycling workshops',
-            'Urban indigenous sapling planting',
-          ],
-          imageUrl:
-            'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-      ],
-      photoStrip: [
-        'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=600&q=80',
-        'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=600&q=80',
-        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=600&q=80',
-        'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=600&q=80',
-        'https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=600&q=80',
-      ],
-    },
-
     coreValues: {
-      sectionTag: 'CORE COMMITMENTS',
-      heading: 'Our Core Values',
+      sectionTag: 'OUR CORE VALUES',
+      heading: 'Guided by Compassion, Driven by Impact.',
       subheading:
-        'Four meaningful commitments. One vision of an equitable and compassionate society.',
+        'Four fundamental pillars anchoring every field operation and volunteer commitment.',
       cards: [
         {
           id: 'education',
@@ -1082,19 +725,91 @@ export default function AdminDashboard() {
       ],
     },
 
-    getInvolvedSection: {
-      pillTag: 'GET INVOLVED',
-      heading: 'Be a Part of the Change.',
+    initiativesShowcase: {
+      pillTag: '',
+      heading: 'Our 4 Core Impact Programs',
       subheading:
-        'From volunteering your time to making a direct gift of education, there are so many ways to empower our community and leave an imprint on real lives.',
+        'Comprehensive interventions addressing critical grassroots challenges with measured progress.',
+      cards: [
+        {
+          id: 'init-1',
+          badge: 'Active Program',
+          title: 'Education Support',
+          bullets: [
+            'Learning material & textbook distribution',
+            'Remedial after-school tutoring hubs',
+            'Digital literacy & tablet classrooms',
+          ],
+          imageUrl:
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          linkLabel: 'Learn More',
+          link: '/initiatives',
+        },
+        {
+          id: 'init-2',
+          badge: 'Specialized Care',
+          title: 'Inclusive Child Support',
+          bullets: [
+            'Tactile & Braille curriculum toolkits',
+            'Assistive audio device distribution',
+            'Specialized mobility & confidence mentoring',
+          ],
+          imageUrl:
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          linkLabel: 'Learn More',
+          link: '/initiatives',
+        },
+        {
+          id: 'init-3',
+          badge: 'Compassion Drive',
+          title: 'Elderly Welfare',
+          bullets: [
+            'Monthly ration & dietary essentials',
+            'Routine geriatric health screenings',
+            'Doorstep emotional companionship visits',
+          ],
+          imageUrl:
+            'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
+          linkLabel: 'Learn More',
+          link: '/initiatives',
+        },
+        {
+          id: 'init-4',
+          badge: 'Civic Action',
+          title: 'Clean Environment',
+          bullets: [
+            'Neighborhood waste clean-up drives',
+            'Waste segregation & recycling workshops',
+            'Urban indigenous sapling planting',
+          ],
+          imageUrl:
+            'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          linkLabel: 'Learn More',
+          link: '/initiatives',
+        },
+      ],
+      photoStrip: [
+        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+        'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+        'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
+      ],
+    },
+
+    getInvolvedSection: {
+      pillTag: '',
+      heading: 'Make a Difference Today',
+      subheading:
+        'Multiple transparent pathways to stand beside vulnerable lives.',
       cards: [
         {
           id: 'help-1',
           title: 'Volunteer With Us',
           description:
-            'Contribute your time, skills, and energy to make a direct on-ground impact in classrooms, clinics, and cleanups.',
+            'Lend your time, teaching skills, medical expertise, or event coordination on the ground.',
           imageUrl:
-            'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
           linkLabel: 'LEARN MORE',
           icon: 'Users',
           link: '/get-involved',
@@ -1103,9 +818,9 @@ export default function AdminDashboard() {
           id: 'help-2',
           title: 'Sponsor a Child',
           description:
-            'Fund tuition, learning kits, school bags, and digital tablets to keep vulnerable children in formal schooling.',
+            'Fund tuition, learning kits, school bags, and digital tablets to keep vulnerable children in school.',
           imageUrl:
-            'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
           linkLabel: 'LEARN MORE',
           icon: 'GraduationCap',
           link: '/get-involved',
@@ -1116,7 +831,7 @@ export default function AdminDashboard() {
           description:
             'Sponsor monthly elder medicines, Braille kits for visually impaired youth, or clean environment drives.',
           imageUrl:
-            'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
           linkLabel: 'LEARN MORE',
           icon: 'Heart',
           link: '/get-involved',
@@ -1136,9 +851,9 @@ export default function AdminDashboard() {
           id: 'help-5',
           title: 'Spread Awareness',
           description:
-            'Amplify the voices of visually impaired children and isolated elders by sharing field stories across your network.',
+            'Amplify the voices of visually impaired children and isolated elders by sharing field stories.',
           imageUrl:
-            'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
           linkLabel: 'LEARN MORE',
           icon: 'Share2',
           link: '/contact',
@@ -1162,7 +877,7 @@ export default function AdminDashboard() {
       pillTag: 'STORIES & COMMUNITY',
       heading: 'Moments of Impact & Community',
       subheading:
-        'Glimpses from the field across education, child care, elderly support, and cleanup drives.',
+        'Visual highlights from field classrooms, care visits, and volunteer cleanups.',
       filterCategories: ['All', 'Education', 'Inclusive Learning', 'Elderly Care', 'Cleanliness'],
       cards: [
         {
@@ -1173,7 +888,7 @@ export default function AdminDashboard() {
           description:
             'Empowering first-generation rural students with foundational literacy, digital tablets, and certified instructors.',
           imageUrl:
-            'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
           linkLabel: 'View Story',
         },
         {
@@ -1184,7 +899,7 @@ export default function AdminDashboard() {
           description:
             'Specialized tactile learning and Braille reading kits introduced to visually impaired students across our Delhi centers.',
           imageUrl:
-            'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
           linkLabel: 'View Story',
         },
         {
@@ -1195,7 +910,7 @@ export default function AdminDashboard() {
           description:
             'Weekly dietary baskets, routine health monitoring, and heartfelt companionship delivered to vulnerable senior citizens.',
           imageUrl:
-            'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
           linkLabel: 'View Story',
         },
         {
@@ -1206,7 +921,7 @@ export default function AdminDashboard() {
           description:
             'Mobilizing over 200 community volunteers to clean and protect local river ecosystems and plant native trees.',
           imageUrl:
-            'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
           linkLabel: 'View Story',
         },
         {
@@ -1217,7 +932,7 @@ export default function AdminDashboard() {
           description:
             'Celebrating foundational academic milestones and scholarship distributions for dedicated evening study students.',
           imageUrl:
-            'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
           linkLabel: 'View Story',
         },
       ],
@@ -1234,11 +949,11 @@ export default function AdminDashboard() {
   });
 
   const defaultSections = [
-    { id: 'hero', number: 1, name: '1. Hero Banner Section', label: '1. Hero Banner Section', enabled: true, visible: true },
-    { id: 'about', number: 2, name: '2. About ZINMATT Section', label: '2. About ZINMATT Section', enabled: true, visible: true },
-    { id: 'initiatives', number: 3, name: '3. What We Do Initiatives', label: '3. What We Do Initiatives', enabled: true, visible: true },
-    { id: 'pillars', number: 4, name: '4. 4 Core Values Grid', label: '4. 4 Core Values Grid', enabled: true, visible: true },
-    { id: 'get_involved', number: 5, name: '5. Be a Part of the Change', label: '5. Be a Part of the Change', enabled: true, visible: true },
+    { id: 'hero', number: 1, name: '1. Hero Banner', label: '1. Hero Banner', enabled: true, visible: true },
+    { id: 'about', number: 2, name: '2. About ZINMATT', label: '2. About ZINMATT', enabled: true, visible: true },
+    { id: 'pillars', number: 3, name: '3. Our Core Values', label: '3. Our Core Values', enabled: true, visible: true },
+    { id: 'initiatives', number: 4, name: '4. Our 4 Core Impact Programs', label: '4. Our 4 Core Impact Programs', enabled: true, visible: true },
+    { id: 'get_involved', number: 5, name: '5. Make a Difference Today', label: '5. Make a Difference Today', enabled: true, visible: true },
     { id: 'trust_strip', number: 6, name: '6. Orange Gradient Trust Strip', label: '6. Orange Gradient Trust Strip', enabled: true, visible: true },
     { id: 'stories', number: 7, name: '7. Moments of Impact & Community', label: '7. Moments of Impact & Community', enabled: true, visible: true },
   ];
@@ -1246,7 +961,21 @@ export default function AdminDashboard() {
   const [sectionVisibility, setSectionVisibility] = useState(() => {
     try {
       const saved = localStorage.getItem('zinmatt_home_sections');
-      return saved ? JSON.parse(saved) : defaultSections;
+      if (saved) {
+        let parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && !parsed.some((s) => s.id === 'trust_strip')) {
+          const getInvolvedIdx = parsed.findIndex((s) => s.id === 'get_involved' || s.id === 'help');
+          const trustSec = { id: 'trust_strip', number: 6, name: '6. Orange Gradient Trust Strip', label: '6. Orange Gradient Trust Strip', enabled: true, visible: true };
+          if (getInvolvedIdx !== -1) {
+            parsed.splice(getInvolvedIdx + 1, 0, trustSec);
+          } else {
+            parsed.push(trustSec);
+          }
+          parsed = parsed.map((s, idx) => ({ ...s, number: idx + 1 }));
+        }
+        return parsed;
+      }
+      return defaultSections;
     } catch {
       return defaultSections;
     }
@@ -1325,17 +1054,14 @@ export default function AdminDashboard() {
   // =========================================================================
   // ABOUT US PAGE MANAGER STATE & HANDLERS (Matches image_e47527.png)
   // =========================================================================
-  const defaultAboutConfig = {
-    smallAccentLabel: 'ABOUT ZINMATT FOUNDATION',
-    pageHeadline: 'Creating Opportunities. Spreading Hope.',
-    foundationStory:
-      'ZINMATT Foundation is driven by the belief that positive change begins when people come together for a meaningful cause. Through free education, support for visually impaired children, elderly care, and environmental cleanliness, we aim to build a more inclusive and compassionate society.',
-    visionText:
-      'A world where every individual, regardless of background or ability, has equitable access to education, dignified care, and a thriving sustainable community.',
-    missionText:
-      'To mobilize grassroots volunteers, institutional partners, and compassionate donors to deliver free education, elderly support, and green civic action.',
-    bannerImage: 'community_outreach_banner.webp',
-  };
+  const [aboutConfig, setAboutConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem('zinmatt_about_page_config');
+      return saved ? { ...defaultAboutConfig, ...JSON.parse(saved) } : defaultAboutConfig;
+    } catch {
+      return defaultAboutConfig;
+    }
+  });
 
   const [aboutData, setAboutData] = useState(() => {
     try {
@@ -1346,48 +1072,7 @@ export default function AdminDashboard() {
     }
   });
 
-  const defaultPillars = [
-    {
-      id: 'pillar-1',
-      title: 'Free Education',
-      tag: 'Pillar 01 • Priority',
-      description:
-        'Youth learning & literacy programs across rural centers with tailored curriculum support.',
-      metric: '1,420 Students',
-      icon: 'BookOpen',
-      status: 'Live Section',
-    },
-    {
-      id: 'pillar-2',
-      title: 'Visually Impaired Support',
-      tag: 'Pillar 02 • Assistive Tech',
-      description:
-        'Audiobooks, smart canes & tactile learning kits providing autonomy and self-reliance.',
-      metric: '450 Kits Distributed',
-      icon: 'Eye',
-      status: 'Live Section',
-    },
-    {
-      id: 'pillar-3',
-      title: 'Elderly Care',
-      tag: 'Pillar 03 • Welfare',
-      description:
-        'Nutritional ration, healthcare check-ups & dedicated volunteer companionship visits.',
-      metric: '680 Seniors Supported',
-      icon: 'Heart',
-      status: 'Live Section',
-    },
-    {
-      id: 'pillar-4',
-      title: 'Environmental Cleanliness',
-      tag: 'Pillar 04 • Sustainability',
-      description:
-        'Waste segregation, public cleanup drives & indigenous tree plantation initiatives.',
-      metric: '34 Clean Drives',
-      icon: 'Sprout',
-      status: 'Live Section',
-    },
-  ];
+  const defaultPillars = [];
 
   const [aboutPillars, setAboutPillars] = useState(() => {
     try {
@@ -1398,32 +1083,7 @@ export default function AdminDashboard() {
     }
   });
 
-  const defaultTeamMembers = [
-    {
-      id: 'team-1',
-      name: 'Aarav Mehta',
-      role: 'Foundation Trustee',
-      initials: 'AM',
-    },
-    {
-      id: 'team-2',
-      name: 'Priya Nair',
-      role: 'Education Lead',
-      initials: 'PN',
-    },
-    {
-      id: 'team-3',
-      name: 'Rohan Kapoor',
-      role: 'Community Care Lead',
-      initials: 'RK',
-    },
-    {
-      id: 'team-4',
-      name: 'Ananya Verma',
-      role: 'Volunteer Coordinator',
-      initials: 'AV',
-    },
-  ];
+  const defaultTeamMembers = [];
 
   const [teamMembers, setTeamMembers] = useState(() => {
     try {
@@ -1490,28 +1150,31 @@ export default function AdminDashboard() {
 
   const handleSaveAndPublishAbout = async () => {
     try {
-      localStorage.setItem('zinmatt_about_page_config', JSON.stringify(aboutData));
-      localStorage.setItem('zinmatt_about_pillars', JSON.stringify(aboutPillars));
-      localStorage.setItem('zinmatt_about_team', JSON.stringify(teamMembers));
-      localStorage.setItem('zinmatt_about_sections', JSON.stringify(aboutSectionVisibility));
-
       const payload = {
+        ...aboutConfig,
         banner: {
-          accentLabel: aboutData.smallAccentLabel,
-          headline: aboutData.pageHeadline,
-          story: aboutData.foundationStory,
-          imageUrl: aboutData.bannerImage,
+          accentLabel: aboutConfig.hero?.accentLabel || aboutData.smallAccentLabel,
+          headline: aboutConfig.hero?.headline || aboutData.pageHeadline,
+          story: aboutConfig.hero?.subheadline || aboutData.foundationStory,
+          imageUrl: aboutConfig.hero?.bannerImageUrl || aboutData.bannerImage,
         },
         vision: {
-          description: aboutData.visionText,
+          description:
+            aboutConfig.philosophy?.cards?.[0]?.description || aboutData.visionText || '',
         },
         mission: {
-          description: aboutData.missionText,
+          description:
+            aboutConfig.philosophy?.cards?.[1]?.description || aboutData.missionText || '',
         },
-        pillars: aboutPillars,
-        teamMembers: teamMembers,
+        pillars: aboutConfig.actionPillarsSection?.pillars || aboutPillars,
+        teamMembers: aboutConfig.teamSection?.teamMembers || teamMembers,
         visibility: aboutSectionVisibility,
       };
+
+      localStorage.setItem('zinmatt_about_page_config', JSON.stringify(payload));
+      localStorage.setItem('zinmatt_about_pillars', JSON.stringify(payload.pillars));
+      localStorage.setItem('zinmatt_about_team', JSON.stringify(payload.teamMembers));
+      localStorage.setItem('zinmatt_about_sections', JSON.stringify(aboutSectionVisibility));
 
       await api.put('/api/admin/about-config', payload);
 
@@ -1604,9 +1267,17 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteTeamMember = (id, name) => {
-    setTeamMembers((prev) => prev.filter((m) => m.id !== id));
-    setAboutAutoSavedTime('Auto-saved just now');
-    showToast(`Removed ${name} from leadership`);
+    confirmDelete({
+      title: 'Delete Team Member',
+      itemName: name,
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: () => {
+        setTeamMembers((prev) => prev.filter((m) => m.id !== id));
+        setAboutAutoSavedTime('Auto-saved just now');
+        showToast(`Removed ${name} from leadership`);
+      },
+    });
   };
 
   const handleLogout = async () => {
@@ -1664,16 +1335,24 @@ export default function AdminDashboard() {
   };
 
   // Delete Donation
-  const handleDeleteDonation = async (id) => {
-    setDonations((prev) => prev.filter((d) => d._id !== id));
-    showToast('Donation record deleted.');
-    try {
-      if (!id.startsWith('don-')) {
-        await api.delete(`/api/admin/donations/${id}`);
-      }
-    } catch (err) {
-      console.warn('[Donation Delete Warning]', err.message);
-    }
+  const handleDeleteDonation = async (id, donorInfo) => {
+    confirmDelete({
+      title: 'Delete Donation Record',
+      itemName: donorInfo || 'this donation record',
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: async () => {
+        setDonations((prev) => prev.filter((d) => d._id !== id));
+        showToast('Donation record deleted.');
+        try {
+          if (!id.startsWith('don-')) {
+            await api.delete(`/api/admin/donations/${id}`);
+          }
+        } catch (err) {
+          console.warn('[Donation Delete Warning]', err.message);
+        }
+      },
+    });
   };
 
   // Save edited initiative with backend persistence
@@ -1760,7 +1439,7 @@ export default function AdminDashboard() {
       targetPercent: Number(newInitiativeForm.targetPercent) || 80,
       image:
         newInitiativeForm.image ||
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80',
+        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
       description:
         newInitiativeForm.description ||
         'Dedicated grassroots foundation initiative delivering measurable human impact.',
@@ -1831,18 +1510,27 @@ export default function AdminDashboard() {
 
   // Handle photo deletion
   const handleDeletePhoto = async (photo) => {
-    setGalleryPhotos((prev) => prev.filter((p) => p.id !== photo.id));
-    setPinnedGalleryPhotos((prev) => prev.filter((p) => p.id !== photo.id && p.title !== (photo.caption || photo.title)));
-    showToast('Photo removed from gallery');
+    const photoName = photo.caption || photo.title || 'this photo';
+    confirmDelete({
+      title: 'Delete Gallery Photo',
+      itemName: photoName,
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: async () => {
+        setGalleryPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+        setPinnedGalleryPhotos((prev) => prev.filter((p) => p.id !== photo.id && p.title !== (photo.caption || photo.title)));
+        showToast('Photo removed from gallery');
 
-    try {
-      const targetId = photo._id || photo.id;
-      if (targetId && !targetId.startsWith('g-')) {
-        await api.delete(`/api/admin/gallery/${targetId}`);
-      }
-    } catch (err) {
-      console.warn('[Photo Delete Warning]', err.message);
-    }
+        try {
+          const targetId = photo._id || photo.id;
+          if (targetId && !targetId.startsWith('g-')) {
+            await api.delete(`/api/admin/gallery/${targetId}`);
+          }
+        } catch (err) {
+          console.warn('[Photo Delete Warning]', err.message);
+        }
+      },
+    });
   };
 
   const togglePinPhoto = (id) => {
@@ -1990,21 +1678,21 @@ export default function AdminDashboard() {
       name: 'Sunita Sharma',
       role: 'Community Volunteer',
       quote: "Seeing the spark in children's eyes when they receive their own books is indescribable.",
-      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80',
+      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
     },
     {
       id: 'quote-2',
       name: 'Ramesh Kulkarni',
       role: 'Education Mentor',
       quote: 'The specialized braille materials unlocked an entirely new world of learning for our youth.',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80',
+      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
     },
     {
       id: 'quote-3',
       name: 'Meera Deshmukh',
       role: 'Local Supporter',
       quote: 'Weekly care visits brought dignity, warmth, and nutritious meals to isolated elders.',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80',
+      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
     },
   ];
 
@@ -2125,7 +1813,7 @@ export default function AdminDashboard() {
       quote: newQuoteForm.quote,
       avatar:
         newQuoteForm.avatar ||
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
     };
     setImpactQuotes((prev) => [newQuote, ...prev]);
     setNewQuoteForm({ name: '', role: 'Community Volunteer', quote: '', avatar: '' });
@@ -2144,8 +1832,16 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteQuote = (id, name) => {
-    setImpactQuotes((prev) => prev.filter((q) => q.id !== id));
-    showToast(`Deleted quote by ${name}`);
+    confirmDelete({
+      title: 'Delete Community Quote',
+      itemName: name ? `Quote by ${name}` : 'this quote',
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: () => {
+        setImpactQuotes((prev) => prev.filter((q) => q.id !== id));
+        showToast(`Deleted quote by ${name}`);
+      },
+    });
   };
 
   const getMetricIcon = (iconName) => {
@@ -2551,6 +2247,35 @@ export default function AdminDashboard() {
     setIsMapPinModalOpen(false);
     showToast('Public Map GPS coordinates updated!');
   };
+
+  const isAnyDashboardModalOpen = Boolean(
+    selectedRecord ||
+    editingInitiative ||
+    isUploadModalOpen ||
+    isNewUpdateModalOpen ||
+    editingPillar ||
+    isAddTeamModalOpen ||
+    editingTeamMember ||
+    isAddInitiativeModalOpen ||
+    isAddQuoteModalOpen ||
+    editingQuote ||
+    editingGalleryPhoto ||
+    isAddVolunteerModalOpen ||
+    editingParticipationCard ||
+    selectedInquiry ||
+    isMapPinModalOpen
+  );
+
+  // Lock body scroll and restore on close/unmount for any open modal
+  useEffect(() => {
+    if (isAnyDashboardModalOpen) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }
+  }, [isAnyDashboardModalOpen]);
 
   if (isVerifying) {
     return (
@@ -2992,6 +2717,7 @@ export default function AdminDashboard() {
               handleUnpinPhoto={handleUnpinPhoto}
               handlePinAnotherPhoto={handlePinAnotherPhoto}
               handleDiscardGalleryChanges={handleDiscardGalleryChanges}
+              showToast={showToast}
             />
           )}
 
@@ -3014,6 +2740,7 @@ export default function AdminDashboard() {
               volunteerRegistrationSettings={volunteerRegistrationSettings}
               toggleVolunteerRegSetting={toggleVolunteerRegSetting}
               handleDiscardVolunteerSettings={handleDiscardVolunteerSettings}
+              showToast={showToast}
             />
           )}
 
@@ -3045,6 +2772,7 @@ export default function AdminDashboard() {
               securityAlerts={securityAlerts}
               setSecurityAlerts={setSecurityAlerts}
               handleDiscardContactChanges={handleDiscardContactChanges}
+              showToast={showToast}
             />
           )}
 
@@ -3072,6 +2800,8 @@ export default function AdminDashboard() {
               setActiveNav={setActiveNav}
               aboutAutoSavedTime={aboutAutoSavedTime}
               showToast={showToast}
+              aboutConfig={aboutConfig}
+              setAboutConfig={setAboutConfig}
               aboutData={aboutData}
               handleAboutFieldChange={handleAboutFieldChange}
               aboutPillars={aboutPillars}
@@ -3095,29 +2825,36 @@ export default function AdminDashboard() {
               initiativeFilter={initiativeFilter}
               setInitiativeFilter={setInitiativeFilter}
               initiatives={initiatives}
+              setInitiatives={setInitiatives}
               toggleInitiativeVisibility={toggleInitiativeVisibility}
               setEditingInitiative={setEditingInitiative}
               handleReorderInitiatives={handleReorderInitiatives}
               handleSaveInitiativeOrder={handleSaveInitiativeOrder}
+              showToast={showToast}
             />
           )}
 
           {/* VIEW 9: Our Impact Manager */}
           {activeNav === 'impact' && (
-            <AdminImpactTab
-              setImpactDisplayMode={setImpactDisplayMode}
-              impactDisplayMode={impactDisplayMode}
-              impactMetrics={impactMetrics}
-              toggleMetricEnabled={toggleMetricEnabled}
-              handleMetricChange={handleMetricChange}
-              impactQuotes={impactQuotes}
-              setIsAddQuoteModalOpen={setIsAddQuoteModalOpen}
-              setEditingQuote={setEditingQuote}
-              handleDeleteQuote={handleDeleteQuote}
-              impactReportingControls={impactReportingControls}
-              toggleReportingControl={toggleReportingControl}
-              handleDiscardImpactChanges={handleDiscardImpactChanges}
-            />
+            <AppErrorBoundary title="Our Impact Tab Error" message="Could not render the Our Impact tab. Click below to try again.">
+              <AdminImpactTab
+                setImpactDisplayMode={setImpactDisplayMode}
+                impactDisplayMode={impactDisplayMode}
+                impactMetrics={impactMetrics}
+                setImpactMetrics={setImpactMetrics}
+                toggleMetricEnabled={toggleMetricEnabled}
+                handleMetricChange={handleMetricChange}
+                impactQuotes={impactQuotes}
+                setImpactQuotes={setImpactQuotes}
+                setIsAddQuoteModalOpen={setIsAddQuoteModalOpen}
+                setEditingQuote={setEditingQuote}
+                handleDeleteQuote={handleDeleteQuote}
+                impactReportingControls={impactReportingControls}
+                toggleReportingControl={toggleReportingControl}
+                handleDiscardImpactChanges={handleDiscardImpactChanges}
+                showToast={showToast}
+              />
+            </AppErrorBoundary>
           )}
         </main>
       </div>
@@ -3128,7 +2865,7 @@ export default function AdminDashboard() {
 
       {/* Modal 1: Record Details Modal (Volunteer / Enquiry) */}
       {selectedRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-lg w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 sm:p-7 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setSelectedRecord(null)}
@@ -3200,7 +2937,7 @@ export default function AdminDashboard() {
 
       {/* Modal 2: Edit Initiative Modal */}
       {editingInitiative && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-lg w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 sm:p-7 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setEditingInitiative(null)}
@@ -3360,7 +3097,7 @@ export default function AdminDashboard() {
 
       {/* Modal 3: Upload Field Photo Modal */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-md w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 sm:p-7 relative">
             <button
               onClick={() => setIsUploadModalOpen(false)}
@@ -3443,7 +3180,7 @@ export default function AdminDashboard() {
 
       {/* Modal 4: New Update Modal */}
       {isNewUpdateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-md w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 sm:p-7 relative">
             <button
               onClick={() => setIsNewUpdateModalOpen(false)}
@@ -3509,7 +3246,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Edit Core Value Pillar */}
       {editingPillar && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-md w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative">
             <button
               onClick={() => setEditingPillar(null)}
@@ -3592,7 +3329,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Add or Edit Team Member */}
       {(isAddTeamModalOpen || editingTeamMember) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-md w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative">
             <button
               onClick={() => {
@@ -3685,7 +3422,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Add New Initiative */}
       {isAddInitiativeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-lg w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsAddInitiativeModalOpen(false)}
@@ -3804,7 +3541,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Add New Voice of Hope Quote */}
       {isAddQuoteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-lg w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsAddQuoteModalOpen(false)}
@@ -3890,7 +3627,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Edit Voice of Hope Quote */}
       {editingQuote && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-lg w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setEditingQuote(null)}
@@ -3971,7 +3708,7 @@ export default function AdminDashboard() {
       )}
       {/* Modal: Edit Photo Details */}
       {editingGalleryPhoto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-md w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setEditingGalleryPhoto(null)}
@@ -4063,7 +3800,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Add Volunteer Application */}
       {isAddVolunteerModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-lg w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsAddVolunteerModalOpen(false)}
@@ -4209,7 +3946,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Edit Participation Card */}
       {editingParticipationCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-md w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setEditingParticipationCard(null)}
@@ -4280,7 +4017,7 @@ export default function AdminDashboard() {
 
       {/* Modal: View & Reply to Inquiry */}
       {selectedInquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-lg w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setSelectedInquiry(null)}
@@ -4390,7 +4127,7 @@ export default function AdminDashboard() {
 
       {/* Modal: Update Map Pin */}
       {isMapPinModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#242424]/45 backdrop-blur-md animate-fade-in transition-all">
           <div className="bg-[#FFFFFF] max-w-md w-full rounded-2xl border border-[#EEEEEE] shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsMapPinModalOpen(false)}

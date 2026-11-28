@@ -1,6 +1,8 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { adminAuth } from '../middleware/adminAuth.js';
+import { ensureDbConnected } from '../config/db.js';
 import Donation from '../models/Donation.js';
 import Volunteer from '../models/Volunteer.js';
 import Inquiry from '../models/Inquiry.js';
@@ -11,6 +13,8 @@ import AboutPageConfig from '../models/AboutPageConfig.js';
 import ImpactPageConfig from '../models/ImpactPageConfig.js';
 import GetInvolvedConfig from '../models/GetInvolvedConfig.js';
 import ContactPageConfig from '../models/ContactPageConfig.js';
+import InitiativePageConfig from '../models/InitiativePageConfig.js';
+import GalleryPageConfig from '../models/GalleryPageConfig.js';
 
 const router = express.Router();
 
@@ -154,14 +158,14 @@ router.get('/stats', adminAuth, async (req, res) => {
       verifiedDonationsCount,
       donationSumResult,
     ] = await Promise.all([
-      Volunteer.countDocuments().catch(() => 1248),
-      Volunteer.countDocuments({ createdAt: { $gte: sevenDaysAgo } }).catch(() => 24),
-      Initiative.countDocuments().catch(() => 4),
-      Inquiry.countDocuments().catch(() => 18),
-      Inquiry.countDocuments({ status: 'Pending' }).catch(() => 5),
-      GalleryItem.countDocuments().catch(() => 342),
-      Donation.countDocuments().catch(() => 120),
-      Donation.countDocuments({ status: 'verified' }).catch(() => 95),
+      Volunteer.countDocuments().catch(() => 0),
+      Volunteer.countDocuments({ createdAt: { $gte: sevenDaysAgo } }).catch(() => 0),
+      Initiative.countDocuments().catch(() => 0),
+      Inquiry.countDocuments().catch(() => 0),
+      Inquiry.countDocuments({ status: 'Pending' }).catch(() => 0),
+      GalleryItem.countDocuments().catch(() => 0),
+      Donation.countDocuments().catch(() => 0),
+      Donation.countDocuments({ status: 'verified' }).catch(() => 0),
       Donation.aggregate([
         { $match: { status: 'verified' } },
         { $group: { _id: null, total: { $sum: '$amount' } } },
@@ -169,19 +173,19 @@ router.get('/stats', adminAuth, async (req, res) => {
     ]);
 
     const totalDonationsAmount =
-      donationSumResult && donationSumResult[0] ? donationSumResult[0].total : 450000;
+      donationSumResult && donationSumResult[0] ? donationSumResult[0].total : 0;
 
     return res.status(200).json({
       success: true,
       stats: {
-        volunteers: volunteersCount || 1248,
-        recentVolunteers: recentVolunteersCount || 24,
-        coreCauses: initiativesCount || 4,
-        enquiries: inquiriesCount || 18,
-        unreadEnquiries: unreadInquiriesCount || 5,
-        galleryMoments: galleryCount || 342,
-        donations: donationsCount || 120,
-        verifiedDonations: verifiedDonationsCount || 95,
+        volunteers: volunteersCount || 0,
+        recentVolunteers: recentVolunteersCount || 0,
+        coreCauses: initiativesCount || 0,
+        enquiries: inquiriesCount || 0,
+        unreadEnquiries: unreadInquiriesCount || 0,
+        galleryMoments: galleryCount || 0,
+        donations: donationsCount || 0,
+        verifiedDonations: verifiedDonationsCount || 0,
         totalDonationsAmount,
       },
     });
@@ -399,11 +403,52 @@ router.delete('/gallery/:id', adminAuth, async (req, res) => {
 // ============================================================================
 
 /**
+ * POST /api/admin/initiatives
+ */
+router.post('/initiatives', adminAuth, async (req, res) => {
+  try {
+    const { title, subtitle, metricLabel, targetPercent, imageUrl, tag, visible, status, icon } =
+      req.body;
+
+    if (!title) {
+      return res.status(400).json({ success: false, message: 'Initiative title is required' });
+    }
+
+    const slug =
+      req.body.slug ||
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '') +
+        '-' +
+        Date.now().toString().slice(-4);
+
+    const initiative = await Initiative.create({
+      slug,
+      title,
+      subtitle: subtitle || '',
+      metricLabel: metricLabel || '1,000+ Beneficiaries',
+      targetPercent: targetPercent !== undefined ? Number(targetPercent) : 85,
+      imageUrl: imageUrl || '',
+      tag: tag || 'Impact Mission',
+      visible: visible !== undefined ? visible : true,
+      status: status || 'Published',
+      icon: icon || 'GraduationCap',
+    });
+
+    return res.status(201).json({ success: true, initiative });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+/**
  * PUT /api/admin/initiatives/:id
  */
 router.put('/initiatives/:id', adminAuth, async (req, res) => {
   try {
-    const { title, subtitle, metricLabel, targetPercent, imageUrl, tag } = req.body;
+    const { title, subtitle, metricLabel, targetPercent, imageUrl, tag, visible, status, icon } =
+      req.body;
 
     const updated = await Initiative.findByIdAndUpdate(
       req.params.id,
@@ -412,8 +457,11 @@ router.put('/initiatives/:id', adminAuth, async (req, res) => {
         ...(subtitle !== undefined && { subtitle }),
         ...(metricLabel !== undefined && { metricLabel }),
         ...(targetPercent !== undefined && { targetPercent: Number(targetPercent) }),
-        ...(imageUrl && { imageUrl }),
-        ...(tag && { tag }),
+        ...(imageUrl !== undefined && { imageUrl }),
+        ...(tag !== undefined && { tag }),
+        ...(visible !== undefined && { visible }),
+        ...(status !== undefined && { status }),
+        ...(icon !== undefined && { icon }),
       },
       { new: true, runValidators: true }
     );
@@ -427,6 +475,112 @@ router.put('/initiatives/:id', adminAuth, async (req, res) => {
     return res.status(500).json({ success: false, message: error.message });
   }
 });
+
+/**
+ * DELETE /api/admin/initiatives/:id
+ */
+router.delete('/initiatives/:id', adminAuth, async (req, res) => {
+  try {
+    const deleted = await Initiative.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Initiative not found' });
+    }
+    return res.status(200).json({ success: true, message: 'Initiative deleted successfully' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+/**
+ * GET & PUT /api/admin/initiative-config & /api/admin/initiatives-config
+ */
+const getAdminInitiativeConfigHandler = async (req, res) => {
+  try {
+    await ensureDbConnected();
+    let config = await InitiativePageConfig.findOne();
+    if (!config) {
+      const allInitiatives = await Initiative.find().sort({ createdAt: 1 });
+      config = await InitiativePageConfig.create({
+        initiatives: allInitiatives,
+      });
+    }
+    return res.status(200).json({ success: true, config });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const putAdminInitiativeConfigHandler = async (req, res) => {
+  try {
+    await ensureDbConnected();
+    const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.__v;
+    delete updateData.createdAt;
+    updateData.updatedAt = new Date();
+
+    let config = await InitiativePageConfig.findOne();
+    if (!config) {
+      config = await InitiativePageConfig.create(updateData);
+    } else {
+      config.set(updateData);
+      config.markModified('hero');
+      config.markModified('educationSupport');
+      config.markModified('inclusiveChildSupport');
+      config.markModified('elderlyWelfare');
+      config.markModified('cleanEnvironment');
+      config.markModified('systemicDelivery');
+      config.markModified('getInvolved');
+      config.markModified('categories');
+      await config.save();
+    }
+
+    // If coreInitiatives or initiatives array is passed, sync them into Initiative collection
+    const initsToSync =
+      (req.body.coreInitiatives && req.body.coreInitiatives.initiatives) ||
+      req.body.initiatives;
+    if (initsToSync && Array.isArray(initsToSync)) {
+      for (const item of initsToSync) {
+        if (item._id || item.id) {
+          const matchId = String(item._id || item.id);
+          if (mongoose.Types.ObjectId.isValid(matchId)) {
+            await Initiative.findByIdAndUpdate(matchId, {
+              title: item.title,
+              subtitle: item.subtitle,
+              badge: item.badge,
+              category: item.category,
+              description: item.description,
+              bulletPoints: item.bulletPoints,
+              metricLabel: item.metricLabel,
+              goalPercent: item.goalPercent,
+              targetPercent: item.targetPercent || item.goalPercent,
+              imageUrl: item.imageUrl,
+              tag: item.tag,
+              visible: item.visible,
+              status: item.status,
+              icon: item.icon,
+              ctaLabel: item.ctaLabel,
+            });
+          }
+        }
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Initiatives configuration updated successfully in MongoDB.',
+      config,
+    });
+  } catch (error) {
+    console.error('[Admin Initiative Config Update Error]', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+router.get('/initiative-config', adminAuth, getAdminInitiativeConfigHandler);
+router.get('/initiatives-config', adminAuth, getAdminInitiativeConfigHandler);
+router.put('/initiative-config', adminAuth, putAdminInitiativeConfigHandler);
+router.put('/initiatives-config', adminAuth, putAdminInitiativeConfigHandler);
 
 // ============================================================================
 // PAGE CONFIGURATION MANAGEMENT (HOME, ABOUT, IMPACT, GET INVOLVED, CONTACT)
@@ -449,9 +603,15 @@ router.get('/home-config', adminAuth, async (req, res) => {
 
 router.put('/home-config', adminAuth, async (req, res) => {
   try {
+    const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.__v;
+    delete updateData.createdAt;
+    updateData.updatedAt = new Date();
+
     const config = await HomePageConfig.findOneAndUpdate(
       {},
-      { ...req.body, updatedAt: new Date() },
+      updateData,
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
     return res.status(200).json({
@@ -482,9 +642,15 @@ router.get('/about-config', adminAuth, async (req, res) => {
 
 router.put('/about-config', adminAuth, async (req, res) => {
   try {
+    const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.__v;
+    delete updateData.createdAt;
+    updateData.updatedAt = new Date();
+
     const config = await AboutPageConfig.findOneAndUpdate(
       {},
-      { ...req.body, updatedAt: new Date() },
+      updateData,
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
     return res.status(200).json({
@@ -515,9 +681,15 @@ router.get('/impact-config', adminAuth, async (req, res) => {
 
 router.put('/impact-config', adminAuth, async (req, res) => {
   try {
+    const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.__v;
+    delete updateData.createdAt;
+    updateData.updatedAt = new Date();
+
     const config = await ImpactPageConfig.findOneAndUpdate(
       {},
-      { ...req.body, updatedAt: new Date() },
+      updateData,
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
     return res.status(200).json({
@@ -548,9 +720,15 @@ router.get('/get-involved-config', adminAuth, async (req, res) => {
 
 router.put('/get-involved-config', adminAuth, async (req, res) => {
   try {
+    const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.__v;
+    delete updateData.createdAt;
+    updateData.updatedAt = new Date();
+
     const config = await GetInvolvedConfig.findOneAndUpdate(
       {},
-      { ...req.body, updatedAt: new Date() },
+      updateData,
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
     return res.status(200).json({
@@ -581,9 +759,15 @@ router.get('/contact-config', adminAuth, async (req, res) => {
 
 router.put('/contact-config', adminAuth, async (req, res) => {
   try {
+    const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.__v;
+    delete updateData.createdAt;
+    updateData.updatedAt = new Date();
+
     const config = await ContactPageConfig.findOneAndUpdate(
       {},
-      { ...req.body, updatedAt: new Date() },
+      updateData,
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
     return res.status(200).json({
@@ -593,6 +777,45 @@ router.put('/contact-config', adminAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('[Admin Contact Config Update Error]', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+/**
+ * GET & PUT /api/admin/gallery-config
+ */
+router.get('/gallery-config', adminAuth, async (req, res) => {
+  try {
+    let config = await GalleryPageConfig.findOne();
+    if (!config) {
+      config = await GalleryPageConfig.create({});
+    }
+    return res.status(200).json({ success: true, config });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.put('/gallery-config', adminAuth, async (req, res) => {
+  try {
+    const updateData = { ...req.body };
+    delete updateData._id;
+    delete updateData.__v;
+    delete updateData.createdAt;
+    updateData.updatedAt = new Date();
+
+    const config = await GalleryPageConfig.findOneAndUpdate(
+      {},
+      updateData,
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+    return res.status(200).json({
+      success: true,
+      message: 'Gallery configuration updated successfully in MongoDB.',
+      config,
+    });
+  } catch (error) {
+    console.error('[Admin Gallery Config Update Error]', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 });

@@ -10,6 +10,7 @@ import Card from '../components/ui/Card';
 import GradientIconBox from '../components/ui/GradientIconBox';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCarousel from '../components/ui/MobileCarousel';
+import SmoothImage from '../components/ui/SmoothImage';
 import {
   Heart,
   GraduationCap,
@@ -42,6 +43,9 @@ export default function Home() {
         if (isMounted && res) {
           const cfg = res.config || res;
           setHomeConfig(cfg);
+          try {
+            localStorage.setItem('zinmatt_home_page_config', JSON.stringify(cfg));
+          } catch {}
         }
       })
       .catch((err) => {
@@ -49,7 +53,16 @@ export default function Home() {
         try {
           const cached = localStorage.getItem('zinmatt_home_page_config');
           const cachedSections = localStorage.getItem('zinmatt_home_sections');
-          if (cached) {
+          // Guard against stale non-Indian stock photo caches
+          if (
+            cached &&
+            !cached.includes('photo-1580582932707') &&
+            !cached.includes('photo-1503676260728') &&
+            !cached.includes('photo-1576765608535') &&
+            !cached.includes('photo-1542601906990') &&
+            !cached.includes('11445244') &&
+            !cached.includes('6646918')
+          ) {
             const parsed = JSON.parse(cached);
             setHomeConfig({
               ...parsed,
@@ -145,163 +158,32 @@ export default function Home() {
     },
   ];
 
-  // Section 3 Default Initiatives
-  const defaultInitiatives = [
-    {
-      id: 'init-1',
-      badge: 'Active Program',
-      title: 'Education Support',
-      image:
-        'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
-      bullets: [
-        'Learning material & textbook distribution',
-        'Remedial after-school tutoring hubs',
-        'Digital literacy & tablet classrooms',
-      ],
-      link: '/initiatives',
-      linkLabel: 'Learn More',
-    },
-    {
-      id: 'init-2',
-      badge: 'Specialized Care',
-      title: 'Inclusive Child Support',
-      image:
-        'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80',
-      bullets: [
-        'Tactile & Braille curriculum toolkits',
-        'Assistive audio device distribution',
-        'Specialized mobility & confidence mentoring',
-      ],
-      link: '/initiatives',
-      linkLabel: 'Learn More',
-    },
-    {
-      id: 'init-3',
-      badge: 'Compassion Drive',
-      title: 'Elderly Welfare',
-      image:
-        'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
-      bullets: [
-        'Monthly ration & dietary essentials',
-        'Routine geriatric health screenings',
-        'Doorstep emotional companionship visits',
-      ],
-      link: '/initiatives',
-      linkLabel: 'Learn More',
-    },
-    {
-      id: 'init-4',
-      badge: 'Civic Action',
-      title: 'Clean Environment',
-      image:
-        'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-      bullets: [
-        'Neighborhood waste clean-up drives',
-        'Waste segregation & recycling workshops',
-        'Urban indigenous sapling planting',
-      ],
-      link: '/initiatives',
-      linkLabel: 'Learn More',
-    },
-  ];
-
-  // Section 3 Default 5-Photo Strip
-  const defaultInitiativePhotoStrip = [
-    {
-      id: 'strip-1',
-      image:
-        'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=600&q=80',
-      alt: 'Classroom study and interactive peer learning',
-    },
-    {
-      id: 'strip-2',
-      image:
-        'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=600&q=80',
-      alt: 'Community nutrition and food distribution',
-    },
-    {
-      id: 'strip-3',
-      image:
-        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=600&q=80',
-      alt: 'Volunteers sharing warmth and care with senior citizens',
-    },
-    {
-      id: 'strip-4',
-      image:
-        'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=600&q=80',
-      alt: 'ZINMATT grassroots field team organizing resources',
-    },
-    {
-      id: 'strip-5',
-      image:
-        'https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=600&q=80',
-      alt: 'Volunteers participating in riverbank ecological cleanup',
-    },
-  ];
-
-  // Section 4 Default Core Values (4 Cards)
-  const defaultCoreValues = [
-    {
-      id: 'education',
-      title: 'Free Education for Children',
-      description:
-        'Every child deserves access to foundational education. We provide uniforms, school bags, tuition support, and digital tablets to break cycles of poverty.',
-      icon: GraduationCap,
-      link: '/initiatives',
-      linkLabel: 'Learn commitment',
-    },
-    {
-      id: 'visually_impaired',
-      title: 'Supporting Visually Impaired',
-      description:
-        'Visual impairment must never cap a child’s dreams. We distribute customized tactile kits, Braille readers, and audio materials for independent learning.',
-      icon: Eye,
-      link: '/initiatives',
-      linkLabel: 'Learn commitment',
-    },
-    {
-      id: 'elderly',
-      title: 'Elderly Care & Dignity',
-      description:
-        'Restoring dignity to neglected seniors through doorstep medical screenings, subsidized medications, healthy rations, and affectionate companionship.',
-      icon: HeartHandshake,
-      link: '/initiatives',
-      linkLabel: 'Learn commitment',
-    },
-    {
-      id: 'environment',
-      title: 'Environmental Cleanliness',
-      description:
-        'Clean public spaces create healthier futures. We mobilize citizen cleanups, community waste segregation, and tree plantations across neighborhoods.',
-      icon: Sparkles,
-      link: '/initiatives',
-      linkLabel: 'Learn commitment',
-    },
-  ];
-
-  // Section 5 Default Help Cards (5 Cards)
+  // Dynamic arrays from MongoDB with empty default fallbacks
+  const defaultInitiatives = [];
+  const defaultInitiativePhotoStrip = [];
+  const defaultCoreValues = [];
   const defaultHelpCards = [
     {
       id: 'help-1',
       title: 'Volunteer With Us',
       description:
-        'Contribute your time, skills, and energy to make a direct on-ground impact in classrooms, clinics, and cleanups.',
+        'Lend your time, teaching skills, medical expertise, or event coordination on the ground.',
       image:
         'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
       icon: Users,
+      linkLabel: 'LEARN MORE',
       link: '/get-involved',
-      linkLabel: 'Learn More',
     },
     {
       id: 'help-2',
       title: 'Sponsor a Child',
       description:
-        'Fund tuition, learning kits, school bags, and digital tablets to keep vulnerable children in formal schooling.',
+        'Fund tuition, learning kits, school bags, and digital tablets to keep vulnerable children in school.',
       image:
         'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
       icon: GraduationCap,
+      linkLabel: 'LEARN MORE',
       link: '/get-involved',
-      linkLabel: 'Learn More',
     },
     {
       id: 'help-3',
@@ -311,8 +193,8 @@ export default function Home() {
       image:
         'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=800&q=80',
       icon: Heart,
+      linkLabel: 'LEARN MORE',
       link: '/get-involved',
-      linkLabel: 'Learn More',
     },
     {
       id: 'help-4',
@@ -322,80 +204,22 @@ export default function Home() {
       image:
         'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80',
       icon: Award,
+      linkLabel: 'LEARN MORE',
       link: '/contact',
-      linkLabel: 'Learn More',
     },
     {
       id: 'help-5',
       title: 'Spread Awareness',
       description:
-        'Amplify the voices of visually impaired children and isolated elders by sharing field stories across your network.',
+        'Amplify the voices of visually impaired children and isolated elders by sharing field stories.',
       image:
         'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
       icon: Share2,
+      linkLabel: 'LEARN MORE',
       link: '/contact',
-      linkLabel: 'Learn More',
     },
   ];
-
-  // Section 7 Default Story Items (5 Cards)
-  const defaultStoryItems = [
-    {
-      id: 'story-1',
-      category: 'Education',
-      tag: 'Education Support',
-      title: 'First-Generation Med-Spur Readiness',
-      description:
-        'Empowering first-generation rural students with foundational literacy, digital tablets, and certified instructors.',
-      image:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-      linkLabel: 'View Story',
-    },
-    {
-      id: 'story-2',
-      category: 'Inclusive Learning',
-      tag: 'Specialized Aid',
-      title: 'Innovating Through Touch & Sound',
-      description:
-        'Specialized tactile learning and Braille reading kits introduced to visually impaired students across our Delhi centers.',
-      image:
-        'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
-      linkLabel: 'View Story',
-    },
-    {
-      id: 'story-3',
-      category: 'Elderly Care',
-      tag: 'Elderly Welfare',
-      title: 'Affectionate Friendship & Nutrition',
-      description:
-        'Weekly dietary baskets, routine health monitoring, and heartfelt companionship delivered to vulnerable senior citizens.',
-      image:
-        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80',
-      linkLabel: 'View Story',
-    },
-    {
-      id: 'story-4',
-      category: 'Cleanliness',
-      tag: 'Environment Drive',
-      title: 'Riverbank Cleanliness Drive',
-      description:
-        'Mobilizing over 200 community volunteers to clean and protect local river ecosystems and plant native trees.',
-      image:
-        'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-      linkLabel: 'View Story',
-    },
-    {
-      id: 'story-5',
-      category: 'Education',
-      tag: 'Digital Learning',
-      title: 'Milestone Classroom Graduation',
-      description:
-        'Celebrating foundational academic milestones and scholarship distributions for dedicated evening study students.',
-      image:
-        'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
-      linkLabel: 'View Story',
-    },
-  ];
+  const defaultStoryItems = [];
 
   // Dynamic Content Bindings
   const rawHeadline =
@@ -431,63 +255,65 @@ export default function Home() {
           image:
             c.imageUrl ||
             c.image ||
-            defaultInitiatives[i % defaultInitiatives.length]?.image ||
-            'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
           bullets:
             Array.isArray(c.bullets) && c.bullets.length > 0
               ? c.bullets
-              : defaultInitiatives[i % defaultInitiatives.length]?.bullets || [],
+              : [],
           linkLabel: c.linkLabel || 'Learn More',
           link: c.link || '/initiatives',
         }))
-      : defaultInitiatives;
+      : [];
 
   const displayedPhotoStrip =
     homeConfig?.initiativesShowcase?.photoStrip &&
     homeConfig.initiativesShowcase.photoStrip.length > 0
-      ? homeConfig.initiativesShowcase.photoStrip.map((img, i) => ({
-          id: `strip-${i}`,
-          image: img,
-          alt: `Field highlight photo ${i + 1}`,
-        }))
-      : defaultInitiativePhotoStrip;
+      ? homeConfig.initiativesShowcase.photoStrip.map((img, i) => {
+          const rawUrl = typeof img === 'string' ? img : (img?.imageUrl || img?.image || '');
+          const fallbackUrls = [
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+            'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
+            'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
+            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          ];
+          return {
+            id: `strip-${i}`,
+            image: rawUrl || fallbackUrls[i % fallbackUrls.length],
+            alt: (typeof img === 'object' && img?.alt) ? img.alt : `Field highlight photo ${i + 1}`,
+          };
+        })
+      : [];
 
   // Section 4: Core Values
   const displayedCoreValues =
     homeConfig?.coreValues?.cards && homeConfig.coreValues.cards.length > 0
       ? homeConfig.coreValues.cards.map((v, i) => ({
           id: v.id || `val-${i}`,
-          title: v.title || defaultCoreValues[i % defaultCoreValues.length]?.title || '',
-          description:
-            v.description ||
-            defaultCoreValues[i % defaultCoreValues.length]?.description ||
-            '',
+          title: v.title || 'Core Commitment',
+          description: v.description || '',
           linkLabel: v.linkLabel || 'Learn commitment',
-          icon: resolveIcon(v.icon || defaultCoreValues[i % defaultCoreValues.length]?.icon),
+          icon: resolveIcon(v.icon),
           link: v.link || '/initiatives',
         }))
-      : defaultCoreValues;
+      : [];
 
   // Section 5: Get Involved Cards
   const displayedHelpCards =
     homeConfig?.getInvolvedSection?.cards &&
     homeConfig.getInvolvedSection.cards.length > 0
-      ? homeConfig.getInvolvedSection.cards.map((c, i) => ({
-          id: c.id || `help-${i}`,
-          title: c.title || defaultHelpCards[i % defaultHelpCards.length]?.title || '',
-          description:
-            c.description ||
-            defaultHelpCards[i % defaultHelpCards.length]?.description ||
-            '',
-          image:
-            c.imageUrl ||
-            c.image ||
-            defaultHelpCards[i % defaultHelpCards.length]?.image ||
-            'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
-          icon: resolveIcon(c.icon || defaultHelpCards[i % defaultHelpCards.length]?.icon),
-          linkLabel: c.linkLabel || 'Learn More',
-          link: c.link || '/get-involved',
-        }))
+      ? homeConfig.getInvolvedSection.cards.map((c, i) => {
+          const fallbackCard = defaultHelpCards[i % defaultHelpCards.length] || defaultHelpCards[0];
+          return {
+            id: c.id || `help-${i}`,
+            title: c.title || fallbackCard.title,
+            description: c.description || fallbackCard.description,
+            image: c.imageUrl || c.image || fallbackCard.image,
+            icon: resolveIcon(c.icon) || fallbackCard.icon,
+            linkLabel: c.linkLabel || fallbackCard.linkLabel,
+            link: c.link || fallbackCard.link,
+          };
+        })
       : defaultHelpCards;
 
   // Section 7: Categories and Stories
@@ -506,16 +332,14 @@ export default function Home() {
           title: s.title || defaultStoryItems[i % defaultStoryItems.length]?.title || '',
           description:
             s.description ||
-            defaultStoryItems[i % defaultStoryItems.length]?.description ||
             '',
           image:
             s.imageUrl ||
             s.image ||
-            defaultStoryItems[i % defaultStoryItems.length]?.image ||
-            'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
           linkLabel: s.linkLabel || 'View Story',
         }))
-      : defaultStoryItems;
+      : [];
 
   const filteredStories =
     galleryFilter === 'All'
@@ -533,42 +357,43 @@ export default function Home() {
     const heroBadges =
       homeConfig?.hero?.trustBadges && homeConfig.hero.trustBadges.length > 0
         ? homeConfig.hero.trustBadges
-        : ['80G Compliant', 'Transparent Reporting', 'Community-First'];
+        : ['80G Tax Exempt', '100% Verified Field Programs', 'Transparent Allocation'];
+
+    const heroBannerImg =
+      homeConfig?.hero?.heroImage ||
+      homeConfig?.hero?.imageUrl ||
+      'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600';
 
     return (
       <section
         key="sec-hero"
         id="hero"
-        className="relative w-full min-h-[460px] sm:min-h-[500px] lg:min-h-[520px] flex items-center bg-gray-950 overflow-hidden"
+        className="relative w-full min-h-[500px] sm:min-h-[560px] lg:min-h-[620px] flex items-center bg-[#242424] overflow-hidden"
       >
-        <img
-          src={
-            homeConfig?.hero?.heroImage ||
-            homeConfig?.hero?.imageUrl ||
-            'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=2000&q=85'
-          }
-          alt="Elder and child smiling warmly together, supported by ZINMATT Foundation"
-          loading="lazy"
-          className="absolute inset-0 w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] transition-transform duration-1000 scale-100"
-          onError={(e) => {
-            e.currentTarget.src =
-              'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=2000&q=85';
-          }}
+        {/* Full Background Banner Image - spans the entire hero from edge to edge without any blur */}
+        <SmoothImage
+          src={heroBannerImg}
+          alt="ZINMATT Foundation grassroots field operations and learning empowerment"
+          priority={true}
+          fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600"
+          containerClassName="absolute inset-0 w-full h-full"
+          className="w-full h-full object-cover object-center"
         />
 
-        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/85 via-50% to-black/30 lg:to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/25 pointer-events-none" />
+        {/* Gentle natural contrast gradient on the left so text is crisp and readable, while the full background image remains bright and clearly visible with zero blur */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 via-50% to-transparent pointer-events-none" />
 
+        {/* Hero Content overlaid directly on top of the full background image, aligned to the LEFT */}
         <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20">
           <Container>
-            <div className="max-w-3xl lg:max-w-[780px] space-y-4 sm:space-y-5">
+            <div className="w-full max-w-2xl lg:max-w-[680px] text-left space-y-4 sm:space-y-5">
               {/* Small Accent Tag */}
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider select-none shadow-sm">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-black/40 border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider select-none shadow-sm">
                 <span>{homeConfig?.hero?.accentTag || 'MAKING A DIFFERENCE TOGETHER'}</span>
               </div>
 
               {/* Bold Arial Hero H1 with Signature Brand Gradient Accent */}
-              <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.15] tracking-tight drop-shadow-md">
+              <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.15] tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
                 {headlinePart1 && <span className="block">{headlinePart1}</span>}
                 {headlinePart2 && (
                   <span className="block mt-1 sm:mt-1.5 bg-gradient-to-r from-[#FB7336] via-[#FBA836] to-[#FCC241] bg-clip-text text-transparent">
@@ -579,7 +404,7 @@ export default function Home() {
               </h1>
 
               {/* Crisp Concise Subtext */}
-              <p className="font-sans text-white/90 text-sm sm:text-base lg:text-lg leading-relaxed max-w-xl font-normal drop-shadow-sm">
+              <p className="font-sans text-white/95 text-sm sm:text-base lg:text-lg leading-relaxed max-w-xl font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
                 {homeConfig?.hero?.description ||
                   homeConfig?.hero?.subheadline ||
                   'Empowering children with education, supporting visually impaired youth, caring for elders, and building cleaner communities across India.'}
@@ -592,7 +417,7 @@ export default function Home() {
                   size="lg"
                   iconPosition="left"
                   onClick={() => openDonateModal()}
-                  className="w-full sm:w-auto justify-center shadow-xl shadow-[#FB7336]/30 hover:shadow-2xl hover:scale-[1.02] transition-all cursor-pointer"
+                  className="w-full sm:w-auto justify-center shadow-xl shadow-[#FB7336]/30 hover:shadow-2xl hover:scale-[1.02] transition-all cursor-pointer font-bold"
                 >
                   {homeConfig?.hero?.primaryBtnLabel ||
                     homeConfig?.hero?.primaryCtaLabel ||
@@ -604,7 +429,7 @@ export default function Home() {
                   size="lg"
                   icon={ArrowRight}
                   iconPosition="right"
-                  className="w-full sm:w-auto justify-center bg-white/95 hover:bg-white text-[#242424] border-white/40 shadow-sm hover:scale-[1.02] transition-all backdrop-blur-sm"
+                  className="w-full sm:w-auto justify-center bg-white/95 hover:bg-white text-[#242424] border-white/40 shadow-sm hover:scale-[1.02] transition-all font-bold"
                   onClick={() => {
                     document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' });
                   }}
@@ -619,47 +444,47 @@ export default function Home() {
               <div className="flex items-center gap-3 pt-1 select-none">
                 <div className="flex items-center -space-x-2.5">
                   <img
-                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&h=120&q=80"
+                    src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80"
                     alt="ZINMATT Supporter"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
                       e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&h=120&q=80';
+                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
                     }}
                   />
                   <img
-                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&h=120&q=80"
+                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80"
                     alt="ZINMATT Volunteer"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
                       e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&h=120&q=80';
+                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
                     }}
                   />
                   <img
-                    src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&h=120&q=80"
+                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80"
                     alt="ZINMATT Field Worker"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
                       e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&h=120&q=80';
+                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
                     }}
                   />
                   <img
-                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&h=120&q=80"
+                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80"
                     alt="ZINMATT Community Member"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
                       e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&h=120&q=80';
+                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
                     }}
                   />
                 </div>
                 <div className="text-left">
-                  <div className="font-['Arial'] font-bold text-xs sm:text-sm text-white leading-tight">
+                  <div className="font-['Arial'] font-bold text-xs sm:text-sm text-white leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
                     {homeConfig?.hero?.supportersTitle || '+2,500 Supporters & Volunteers'}
                   </div>
-                  <div className="text-[11px] text-white/80 font-medium">
+                  <div className="text-[11px] text-white/90 font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                     {homeConfig?.hero?.supportersSubtitle || 'Standing with our grassroots mission'}
                   </div>
                 </div>
@@ -672,7 +497,7 @@ export default function Home() {
                   return (
                     <div key={idx} className="flex items-center gap-2">
                       <Icon className="w-4 h-4 text-[#FCC241] flex-shrink-0" />
-                      <span className="font-semibold text-white">{badge}</span>
+                      <span className="font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">{badge}</span>
                     </div>
                   );
                 })}
@@ -690,9 +515,9 @@ export default function Home() {
       homeConfig?.aboutPreview?.archImages && homeConfig.aboutPreview.archImages.length > 0
         ? homeConfig.aboutPreview.archImages
         : [
-            'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-            'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
-            'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80',
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+            'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
+            'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
           ];
 
     return (
@@ -708,53 +533,41 @@ export default function Home() {
 
                 <div className="relative z-10 grid grid-cols-3 gap-2.5 sm:gap-4 items-center w-full">
                   {/* Pill 1 */}
-                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-gray-100 group">
-                    <img
+                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-[#FFF9F5] group">
+                    <SmoothImage
                       src={
                         archImages[0] ||
-                        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80'
+                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200'
                       }
                       alt="Children learning happily in supported classroom"
-                      loading="lazy"
-                      className="w-full h-full object-cover object-center"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80';
-                      }}
+                      fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                      containerClassName="w-full h-full rounded-full"
                     />
                   </div>
 
                   {/* Pill 2 */}
-                  <div className="h-52 sm:h-72 md:h-80 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-xl bg-gray-100 -mt-2 sm:-mt-4 group">
-                    <img
+                  <div className="h-52 sm:h-72 md:h-80 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-xl bg-[#FFF9F5] -mt-2 sm:-mt-4 group">
+                    <SmoothImage
                       src={
                         archImages[1] ||
-                        'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80'
+                        'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200'
                       }
                       alt="Volunteer assisting a child with specialized learning tools"
-                      loading="lazy"
-                      className="w-full h-full object-cover object-center"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=800&q=80';
-                      }}
+                      fallbackSrc="https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                      containerClassName="w-full h-full rounded-full"
                     />
                   </div>
 
                   {/* Pill 3 */}
-                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-gray-100 mt-2 sm:mt-4 group">
-                    <img
+                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-[#FFF9F5] mt-2 sm:mt-4 group">
+                    <SmoothImage
                       src={
                         archImages[2] ||
-                        'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=800&q=80'
+                        'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200'
                       }
                       alt="Healthcare and empathetic support for elderly citizens"
-                      loading="lazy"
-                      className="w-full h-full object-cover object-center"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80';
-                      }}
+                      fallbackSrc="https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                      containerClassName="w-full h-full rounded-full"
                     />
                   </div>
                 </div>
@@ -858,19 +671,15 @@ export default function Home() {
           renderItem={(item) => (
             <div className="w-full rounded-2xl bg-[#FFFFFF] border border-[#EEEEEE] overflow-hidden shadow-sm flex flex-col justify-between h-full">
               <div>
-                <div className="relative h-48 w-full overflow-hidden bg-gray-100">
-                  <img
+                <div className="relative h-48 w-full overflow-hidden bg-[#FFF9F5]">
+                  <SmoothImage
                     src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80';
-                    }}
+                    alt={item.title || 'Initiative program'}
+                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                    containerClassName="w-full h-full"
                   />
                   {item.badge && (
-                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE]">
+                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-md text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE] z-10">
                       {item.badge}
                     </div>
                   )}
@@ -917,18 +726,15 @@ export default function Home() {
               className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group"
             >
               <div>
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100">
-                  <img
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#FFF9F5]">
+                  <SmoothImage
                     src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80';
-                    }}
+                    alt={item.title || 'Initiative program'}
+                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                    containerClassName="w-full h-full"
+                    className="transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE]">
+                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-md text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE] z-10">
                     {item.badge}
                   </div>
                 </div>
@@ -967,16 +773,12 @@ export default function Home() {
           <MobileCarousel
             items={displayedPhotoStrip}
             renderItem={(photo) => (
-              <div className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm bg-gray-100">
-                <img
+              <div className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm bg-[#FFF9F5]">
+                <SmoothImage
                   src={photo.image}
-                  alt={photo.alt}
-                  loading="lazy"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.src =
-                      'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80';
-                  }}
+                  alt={photo.alt || 'Field highlight'}
+                  fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                  containerClassName="w-full h-full"
                 />
               </div>
             )}
@@ -986,17 +788,14 @@ export default function Home() {
             {displayedPhotoStrip.map((photo) => (
               <div
                 key={photo.id}
-                className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm hover:shadow-md transition-all duration-300 group bg-gray-100"
+                className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm hover:shadow-md transition-all duration-300 group bg-[#FFF9F5]"
               >
-                <img
+                <SmoothImage
                   src={photo.image}
-                  alt={photo.alt}
-                  loading="lazy"
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  onError={(e) => {
-                    e.currentTarget.src =
-                      'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80';
-                  }}
+                  alt={photo.alt || 'Field highlight'}
+                  fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                  containerClassName="w-full h-full"
+                  className="transition-transform duration-700 group-hover:scale-105"
                 />
               </div>
             ))}
@@ -1119,15 +918,12 @@ export default function Home() {
           className="mb-4 sm:mb-5"
           renderItem={(card) => (
             <div className="relative rounded-2xl overflow-hidden min-h-[320px] shadow-md group flex flex-col justify-between p-5 border border-[#EEEEEE] bg-gray-900 w-full h-full">
-              <img
+              <SmoothImage
                 src={card.image}
-                alt={card.title}
-                loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                onError={(e) => {
-                  e.currentTarget.src =
-                    'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80';
-                }}
+                alt={card.title || 'Help initiative'}
+                fallbackSrc={card.image || "https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80"}
+                containerClassName="absolute inset-0 w-full h-full"
+                className="transition-transform duration-700 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20 pointer-events-none" />
 
@@ -1164,15 +960,12 @@ export default function Home() {
               key={card.id}
               className="relative rounded-2xl overflow-hidden min-h-[300px] sm:min-h-[340px] shadow-md group flex flex-col justify-between p-5 border border-[#EEEEEE] bg-gray-900"
             >
-              <img
+              <SmoothImage
                 src={card.image}
-                alt={card.title}
-                loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                onError={(e) => {
-                  e.currentTarget.src =
-                    'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80';
-                }}
+                alt={card.title || 'Help initiative'}
+                fallbackSrc={card.image || "https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80"}
+                containerClassName="absolute inset-0 w-full h-full"
+                className="transition-transform duration-700 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20 pointer-events-none" />
 
@@ -1351,18 +1144,15 @@ export default function Home() {
           renderItem={(item) => (
             <div className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm flex flex-col group w-full h-full justify-between">
               <div>
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100">
-                  <img
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#FFF9F5]">
+                  <SmoothImage
                     src={item.image}
                     alt={item.title}
-                    loading="lazy"
+                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80';
-                    }}
                   />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm">
+                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm z-10">
                     {item.tag}
                   </div>
                 </div>
@@ -1394,18 +1184,15 @@ export default function Home() {
               className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group justify-between"
             >
               <div>
-                <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-gray-100">
-                  <img
+                <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-[#FFF9F5]">
+                  <SmoothImage
                     src={item.image}
                     alt={item.title}
-                    loading="lazy"
+                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                    containerClassName="w-full h-full"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80';
-                    }}
                   />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm">
+                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm z-10">
                     {item.tag}
                   </div>
                 </div>

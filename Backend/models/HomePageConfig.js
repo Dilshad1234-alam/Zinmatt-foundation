@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const homePageConfigSchema = new mongoose.Schema(
   {
-    // Section 1: Hero Banner (image_f26e06.jpg)
+    // Section 1: Hero Banner (image_f26e06.jpg / media_1795758388013_ab8e12a7.jpg)
     hero: {
       accentTag: { type: String, default: 'MAKING A DIFFERENCE TOGETHER' },
       headline: { type: String, default: 'Building a Better Tomorrow, One Life at a Time.' },
@@ -18,23 +18,23 @@ const homePageConfigSchema = new mongoose.Schema(
       heroImage: {
         type: String,
         default:
-          'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=2000&q=85',
+          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600',
       },
       imageUrl: { type: String }, // Backward compatibility alias
       supportersTitle: { type: String, default: '+2,500 Supporters & Volunteers' },
       supportersSubtitle: { type: String, default: 'Standing with our grassroots mission' },
       trustBadges: {
         type: [String],
-        default: ['80G Compliant', 'Transparent Reporting', 'Community-First'],
+        default: ['80G Tax Exempt', '100% Verified Field Programs', 'Transparent Allocation'],
       },
     },
 
-    // Section 2: About ZINMATT Preview (image_f26e21.jpg)
+    // Section 2: About ZINMATT Preview (media_1795758403984_98dfc13f.jpg)
     aboutPreview: {
       accentTag: { type: String, default: 'ABOUT ZINMATT FOUNDATION' },
       heading: {
         type: String,
-        default: 'Creating Opportunities. Spreading Hope. Building a Better Society.',
+        default: 'Creating Opportunities. Spreading Hope.',
       },
       paragraph1: {
         type: String,
@@ -48,9 +48,9 @@ const homePageConfigSchema = new mongoose.Schema(
           'Every initiative is built on radical financial transparency, community empowerment, and direct field action ensuring measurable, lasting transformation for thousands of families across India.',
       },
       descriptionParagraph2: { type: String }, // Backward compatibility alias
-      ctaLabel: { type: String, default: 'Learn More About Us' },
-      phoneLabel: { type: String, default: 'Call Us:' },
-      phoneNumber: { type: String, default: '+91 (011) 4567-8900' },
+      ctaLabel: { type: String, default: 'Discover Our Story' },
+      phoneLabel: { type: String, default: 'Direct Inquiries' },
+      phoneNumber: { type: String, default: '+91 98200 12345' },
       operationsBadge: {
         type: String,
         default: 'Direct Grassroots Field Operations • 12+ States',
@@ -58,54 +58,21 @@ const homePageConfigSchema = new mongoose.Schema(
       archImages: {
         type: [String],
         default: [
-          'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-          'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
+          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
           'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
         ],
       },
     },
 
-    // Section 3: What We Do / Initiatives Showcase (image_f26e25.jpg)
-    initiativesShowcase: {
-      pillTag: { type: String, default: 'OUR INITIATIVES' },
-      heading: { type: String, default: 'What We Do' },
-      subheading: {
-        type: String,
-        default:
-          'Four core pillars of hope, scaled for measurable impact across underserved communities in India.',
-      },
-      cards: [
-        {
-          id: { type: String },
-          badge: { type: String, default: 'Active Program' },
-          title: { type: String, default: 'Education Support' },
-          bullets: [{ type: String }],
-          imageUrl: { type: String },
-          image: { type: String }, // Backward compatibility alias
-          linkLabel: { type: String, default: 'Learn More' },
-          link: { type: String, default: '/initiatives' },
-        },
-      ],
-      photoStrip: {
-        type: [String],
-        default: [
-          'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=600&q=80',
-          'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=600&q=80',
-          'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?auto=format&fit=crop&w=600&q=80',
-          'https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=600&q=80',
-          'https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=600&q=80',
-        ],
-      },
-    },
-
-    // Section 4: 4 Core Values / Commitments Grid (image_f26e3f.jpg top)
+    // Section 3: 4 Core Values / Commitments Grid (media_1795758403984_98dfc13f.jpg bottom)
     coreValues: {
-      sectionTag: { type: String, default: 'CORE COMMITMENTS' },
-      heading: { type: String, default: 'Our Core Values' },
+      sectionTag: { type: String, default: 'OUR CORE VALUES' },
+      heading: { type: String, default: 'Guided by Compassion, Driven by Impact.' },
       subheading: {
         type: String,
         default:
-          'Four meaningful commitments. One vision of an equitable and compassionate society.',
+          'Four fundamental pillars anchoring every field operation and volunteer commitment.',
       },
       cards: [
         {
@@ -130,14 +97,48 @@ const homePageConfigSchema = new mongoose.Schema(
       ],
     },
 
-    // Section 5: Be a Part of the Change / Get Involved Strip (image_f26e3f.jpg bottom)
-    getInvolvedSection: {
-      pillTag: { type: String, default: 'GET INVOLVED' },
-      heading: { type: String, default: 'Be a Part of the Change.' },
+    // Section 4: What We Do / Initiatives Showcase (media_1795758421001_b866a0b8.jpg)
+    initiativesShowcase: {
+      pillTag: { type: String, default: '' },
+      heading: { type: String, default: 'Our 4 Core Impact Programs' },
       subheading: {
         type: String,
         default:
-          'From volunteering your time to making a direct gift of education, there are so many ways to empower our community and leave an imprint on real lives.',
+          'Comprehensive interventions addressing critical grassroots challenges with measured progress.',
+      },
+      cards: [
+        {
+          id: { type: String },
+          badge: { type: String, default: 'Active Program' },
+          title: { type: String, default: 'Education Support' },
+          bullets: [{ type: String }],
+          imageUrl: { type: String },
+          image: { type: String }, // Backward compatibility alias
+          linkLabel: { type: String, default: 'Learn More' },
+          link: { type: String, default: '/initiatives' },
+        },
+      ],
+      items: [{ type: mongoose.Schema.Types.Mixed }], // Dynamic alias
+      photoStrip: {
+        type: [String],
+        default: [
+          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        ],
+      },
+    },
+
+    // Section 5: Be a Part of the Change / Make a Difference Today (media_1795758436682_0b7ecf6a.jpg)
+    getInvolvedSection: {
+      pillTag: { type: String, default: '' },
+      heading: { type: String, default: 'Make a Difference Today' },
+      subheading: {
+        type: String,
+        default:
+          'Multiple transparent pathways to stand beside vulnerable lives.',
       },
       cards: [
         {
@@ -151,9 +152,10 @@ const homePageConfigSchema = new mongoose.Schema(
           icon: { type: String, default: 'Users' },
         },
       ],
+      items: [{ type: mongoose.Schema.Types.Mixed }], // Dynamic alias
     },
 
-    // Section 6: Orange Gradient Trust Strip (image_f26e5b.jpg top)
+    // Section 6: Orange Gradient Trust Strip (Optional)
     trustStrip: {
       headline: {
         type: String,
@@ -175,14 +177,14 @@ const homePageConfigSchema = new mongoose.Schema(
       },
     },
 
-    // Section 7: Moments of Impact & Community (image_f26e5b.jpg bottom)
+    // Section 7: Moments of Impact & Community (media_1795758455118_207b7ac8.jpg)
     storiesSection: {
       pillTag: { type: String, default: 'STORIES & COMMUNITY' },
       heading: { type: String, default: 'Moments of Impact & Community' },
       subheading: {
         type: String,
         default:
-          'Glimpses from the field across education, child care, elderly support, and cleanup drives.',
+          'Visual highlights from field classrooms, care visits, and volunteer cleanups.',
       },
       filterCategories: {
         type: [String],
@@ -200,6 +202,7 @@ const homePageConfigSchema = new mongoose.Schema(
           linkLabel: { type: String, default: 'View Story' },
         },
       ],
+      stories: [{ type: mongoose.Schema.Types.Mixed }], // Dynamic alias
     },
 
     // Global CTA aliases

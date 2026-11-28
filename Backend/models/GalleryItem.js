@@ -12,6 +12,11 @@ const galleryItemSchema = new mongoose.Schema(
       trim: true,
       default: 'Community',
     },
+    badge: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     description: {
       type: String,
       trim: true,
@@ -21,6 +26,16 @@ const galleryItemSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Image URL is required'],
       trim: true,
+    },
+    fallbackImage: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    alt: {
+      type: String,
+      trim: true,
+      default: '',
     },
     location: {
       type: String,

@@ -12,16 +12,13 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 
-import { connectDB } from './config/db.js';
+import { connectDB, ensureDbConnected } from './config/db.js';
 import adminRoutes from './routes/adminRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
-
-// Connect to MongoDB
-connectDB();
 
 // 1. Security & Logging Middlewares
 app.use(
@@ -61,6 +58,26 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+
+// Database readiness guard for all incoming API routes
+app.use(async (req, res, next) => {
+  // Allow health check and root landing without DB blocking
+  if (req.path === '/api/health' || req.path === '/' || req.path === '/health') {
+    return next();
+  }
+
+  try {
+    await ensureDbConnected(7000);
+    return next();
+  } catch (err) {
+    console.error(`[DB Guard Error] ${req.method} ${req.originalUrl}:`, err.message);
+    return res.status(503).json({
+      success: false,
+      message: 'Database is connecting or temporarily unreachable. Please retry shortly.',
+      error: err.message,
+    });
+  }
+});
 
 // 4. API Endpoints
 app.use('/api/admin', adminRoutes);
@@ -102,11 +119,24 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start listening
-const server = app.listen(PORT, () => {
-  console.log(`[Server] ZINMATT Foundation Backend running on http://localhost:${PORT}`);
-  console.log(`[Server] Mode: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`[Server] Allowed Client Origin: ${CLIENT_URL}`);
-});
+// Async server initialization
+async function startServer() {
+  console.log('[Server] Initializing ZINMATT Foundation Backend...');
+  try {
+    await connectDB();
+  } catch (err) {
+    console.warn(`[Server] Initial MongoDB connection not ready yet: ${err.message}. Auto-reconnect active.`);
+  }
+
+  const server = app.listen(PORT, () => {
+    console.log(`[Server] ZINMATT Foundation Backend running on http://localhost:${PORT}`);
+    console.log(`[Server] Mode: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`[Server] Allowed Client Origin: ${CLIENT_URL}`);
+  });
+
+  return server;
+}
+
+const server = startServer();
 
 export default app;

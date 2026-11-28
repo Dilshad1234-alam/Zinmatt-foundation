@@ -16,10 +16,17 @@ export function DonateModalProvider({ children }) {
   });
 
   const openDonateModal = useCallback((options = {}) => {
+    const safeOptions =
+      options && typeof options === 'object' && !('nativeEvent' in options)
+        ? options
+        : {};
     setModalOptions({
-      cause: options.cause || 'General Fund',
-      amount: options.amount || 1200,
-      frequency: options.frequency || 'one-time',
+      cause: safeOptions.cause || 'General Fund',
+      amount:
+        typeof safeOptions.amount === 'number' && !isNaN(safeOptions.amount) && safeOptions.amount > 0
+          ? safeOptions.amount
+          : 1200,
+      frequency: safeOptions.frequency || 'one-time',
     });
     setIsOpen(true);
   }, []);
@@ -30,6 +37,7 @@ export function DonateModalProvider({ children }) {
 
   // Lock body scroll while the modal is open
   useEffect(() => {
+    if (typeof document === 'undefined' || !document.body) return;
     if (isOpen) {
       const originalOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -41,6 +49,7 @@ export function DonateModalProvider({ children }) {
 
   // Close modal when pressing Escape key
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
         closeDonateModal();

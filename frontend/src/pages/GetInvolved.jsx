@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
@@ -8,6 +8,7 @@ import Card from '../components/ui/Card';
 import GradientIconBox from '../components/ui/GradientIconBox';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCardCarousel from '../components/ui/MobileCardCarousel';
+import SmoothImage from '../components/ui/SmoothImage';
 import api from '../lib/api';
 import {
   Heart,
@@ -21,19 +22,117 @@ import {
   ArrowRight,
   CheckCircle2,
   Lock,
+  RefreshCw,
 } from 'lucide-react';
 
 /**
- * Get Involved Page for ZINMATT Foundation
- * Exact match to reference layout (image_e56042.png):
- * 1. Full-Width Dark Hero Banner with 2 Action Buttons
- * 2. Ways to Support Our Mission — 3 Photo Overlay Cards (#FFFFFF)
- * 3. Choose a Cause Close to Your Heart — 4 Cards (#FFF9F5)
- * 4. Ready to Make a Real Difference? + Volunteer Registration Form (#FFFFFF)
- * 5. People Driving Change Together — 4-Column Community Grid (#FFF0E8)
- * 6. Final Call to Action Banner & Global Footer
+ * Robust Error Boundary to guarantee /get-involved never displays a blank white screen
  */
-export default function GetInvolved() {
+class GetInvolvedErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('[GetInvolved ErrorBoundary caught]:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#FFF9F5] flex flex-col items-center justify-center p-6 text-center font-['Inter',_sans-serif]">
+          <div className="w-16 h-16 rounded-2xl bg-[#FFF0E8] border border-[#FB7336]/30 flex items-center justify-center text-[#FB7336] mb-4 shadow-sm">
+            <Heart className="w-8 h-8" />
+          </div>
+          <h2 className="font-['Arial',_Helvetica,_sans-serif] text-2xl font-bold text-[#242424] mb-2">
+            Something went wrong loading this page
+          </h2>
+          <p className="text-sm text-[#666666] max-w-md mb-6 leading-relaxed">
+            We are working to restore the community page. Please try refreshing or return to Home.
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => this.setState({ hasError: false })}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] font-bold text-sm shadow-sm hover:shadow-md transition-all cursor-pointer"
+            >
+              Retry Loading
+            </button>
+            <a
+              href="/"
+              className="px-5 py-2.5 rounded-xl border border-[#EEEEEE] bg-white text-[#242424] font-bold text-sm hover:bg-gray-50 transition-all"
+            >
+              Back to Home
+            </a>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+/**
+ * Helper icon map for dynamic participation cards
+ */
+const GET_INVOLVED_ICON_MAP = {
+  Users,
+  Heart,
+  HeartHandshake,
+  Volume2,
+  Sparkles,
+  GraduationCap,
+  Eye,
+  Leaf,
+};
+
+const DEFAULT_HELP_WAYS = [];
+
+function GetInvolvedContent() {
+  const [getInvolvedConfig, setGetInvolvedConfig] = useState(() => {
+    try {
+      const cached = localStorage.getItem('get_involved_config_backup');
+      if (
+        cached &&
+        !cached.includes('photo-1580582932707') &&
+        !cached.includes('photo-1503676260728') &&
+        !cached.includes('photo-1576765608535') &&
+        !cached.includes('photo-1542601906990') &&
+        !cached.includes('11445244')
+      ) {
+        return JSON.parse(cached);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    api
+      .get('/api/get-involved-config')
+      .then((res) => {
+        const configData = res?.config || res?.data?.config;
+        if (isMounted && configData) {
+          setGetInvolvedConfig(configData);
+          try {
+            localStorage.setItem('get_involved_config_backup', JSON.stringify(configData));
+          } catch {}
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load get-involved-config, using default fallback:', err.message);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Volunteer Form State
   const [formData, setFormData] = useState({
     fullName: '',
@@ -73,11 +172,11 @@ export default function GetInvolved() {
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         preferredInitiative: formData.initiative,
+        initiative: formData.initiative,
         message: formData.message.trim(),
       });
       setFormSubmitted(true);
     } catch (err) {
-      // Graceful fallback for UI during preview
       console.warn('Volunteer API submission note:', err.message);
       setFormSubmitted(true);
     } finally {
@@ -85,57 +184,27 @@ export default function GetInvolved() {
     }
   };
 
-  // Section 2: 4 Photo Overlay Cards
-  const helpWays = [
-    {
-      id: 'way-1',
-      tag: 'ON-GROUND ACTION',
-      title: 'Volunteer With Us',
-      description:
-        'Contribute your time, energy, and skillsets directly to our community programs across schools, elder centers, and neighborhoods.',
-      image:
-        'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-      icon: Users,
-    },
-    {
-      id: 'way-2',
-      tag: 'RESOURCE CONTRIBUTION',
-      title: 'Support Our Initiatives',
-      description:
-        'Provide resources for education continuity, food distribution, elderly welfare kits, and green civic cleanliness drives.',
-      image:
-        'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=800&q=80',
-      icon: Heart,
-    },
-    {
-      id: 'way-3',
-      tag: 'CSR & PARTNERSHIP',
-      title: 'CSR Partnerships',
-      description:
-        'Collaborate with compliant corporate grants, workplace giving, and scalable community outreach projects across regions.',
-      image:
-        'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
-      icon: HeartHandshake,
-    },
-    {
-      id: 'way-4',
-      tag: 'COMMUNITY ADVOCACY',
-      title: 'Spread Awareness',
-      description:
-        'Help more people discover and become allies with ZINMATT Foundation’s transparent grassroots social missions and civic causes.',
-      image:
-        'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80',
-      icon: Volume2,
-    },
-  ];
+  // Section 2: Dynamic Photo Overlay Cards from MongoDB with full defensive guards
+  const helpWays =
+    Array.isArray(getInvolvedConfig?.participationCards) &&
+    getInvolvedConfig.participationCards.length > 0
+      ? getInvolvedConfig.participationCards.map((card, idx) => ({
+          id: card?.id || `way-${idx}`,
+          tag: card?.tag || 'ON-GROUND ACTION',
+          title: card?.title || 'Community Pathway',
+          description: card?.subtitle || card?.description || '',
+          image:
+            card?.image ||
+            DEFAULT_HELP_WAYS[idx % DEFAULT_HELP_WAYS.length]?.image ||
+            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          fallbackImage:
+            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          icon:
+            (card?.icon && GET_INVOLVED_ICON_MAP[card.icon]) ||
+            DEFAULT_HELP_WAYS[idx % DEFAULT_HELP_WAYS.length]?.icon ||
+            Users,
+        }))
+      : DEFAULT_HELP_WAYS;
 
   // Section 3: 4 Causes Cards
   const causeCards = [
@@ -173,64 +242,18 @@ export default function GetInvolved() {
     },
   ];
 
-  // Section 5: People Driving Change (5 leaders/volunteers)
-  const communityPeople = [
-    {
-      id: 'person-1',
-      name: 'Ms. Sunita Sharma',
-      role: 'Founder, Trustee & Director',
-      bio: 'Guiding organizational vision, policy, and direct grassroots programs.',
-      image:
-        'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=300&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
-      icon: Heart,
-    },
-    {
-      id: 'person-2',
-      name: 'Rajesh Varma',
-      role: 'Director of Field Operations',
-      bio: 'Directing on-ground distribution, logistics, and grassroots coordination.',
-      image:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
-      icon: Users,
-    },
-    {
-      id: 'person-3',
-      name: 'Priya Awasthi',
-      role: 'Head of Inclusive Education',
-      bio: 'Special education curriculum, Braille literacy, and assistive tools.',
-      image:
-        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=300&q=80',
-      icon: Eye,
-    },
-    {
-      id: 'person-4',
-      name: 'Amit Deshmukh',
-      role: 'Head of Environment & Sanitation',
-      bio: 'Directing municipal cleanup partnerships, citizen waste drives, and tree planting.',
-      image:
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=300&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
-      icon: Leaf,
-    },
-    {
-      id: 'person-5',
-      name: 'Dr. Ananya Sen',
-      role: 'Community Health Lead',
-      bio: 'Leading mobile health camps, geriatric care packages, and rural volunteer missions.',
-      image:
-        'https://images.unsplash.com/photo-1594824813627-c10444d6a695?auto=format&fit=crop&w=300&q=80',
-      fallbackImage:
-        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
-      icon: HeartHandshake,
-    },
-  ];
+  // Section 5: People Driving Change (Dynamic from MongoDB)
+  const communityPeople = Array.isArray(getInvolvedConfig?.communityPeople) && getInvolvedConfig.communityPeople.length > 0
+    ? getInvolvedConfig.communityPeople.map((person, idx) => ({
+        id: person.id || `person-${idx}`,
+        name: person.name || 'Team Leader',
+        role: person.role || 'Volunteer & Leader',
+        bio: person.bio || '',
+        image: person.image || person.imageUrl || person.avatar || 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
+        fallbackImage: person.fallbackImage || 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
+        icon: GET_INVOLVED_ICON_MAP[person.icon] || Heart,
+      }))
+    : [];
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] flex flex-col font-['Inter',_sans-serif] text-[#242424] antialiased overflow-x-hidden w-full">
@@ -244,14 +267,13 @@ export default function GetInvolved() {
         <section className="relative overflow-hidden bg-[#1E1E1E]">
           {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
           <div className="absolute inset-0 z-0">
-            <img
-              src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=1920&q=80"
+            <SmoothImage
+              src="https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"
               alt="Volunteers and community gathering"
-              className="w-full h-full object-cover object-center brightness-95 saturate-105"
-              onError={(e) => {
-                e.currentTarget.src =
-                  'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1920&q=80';
-              }}
+              priority={true}
+              fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
+              containerClassName="w-full h-full"
+              className="brightness-95 saturate-105"
             />
             {/* Subtle clear scrim - no heavy black blur */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/60" />
@@ -324,21 +346,20 @@ export default function GetInvolved() {
               items={helpWays}
               desktopGridClassName="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6 w-full max-w-[1760px] mx-auto"
               renderItem={(item) => {
-                const IconComponent = item.icon;
+                const IconComponent =
+                  item?.icon && typeof item.icon === 'function' ? item.icon : Users;
                 return (
                   <div
                     key={item.id}
                     className="group relative rounded-2xl overflow-hidden shadow-md h-[340px] sm:h-[370px] lg:h-[390px] border border-[#EEEEEE] bg-gray-900 transition-all duration-300 hover:-translate-y-1 w-full"
                   >
                     {/* Background Photo */}
-                    <img
+                    <SmoothImage
                       src={item.image}
-                      alt={item.title}
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.src = item.fallbackImage;
-                      }}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      alt={item.alt || item.title || 'Community initiative'}
+                      fallbackSrc={item.fallbackImage || "https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"}
+                      containerClassName="w-full h-full"
+                      className="transition-transform duration-500 group-hover:scale-105"
                     />
 
                     {/* Dark Bottom Gradient Scrim */}
@@ -655,22 +676,22 @@ export default function GetInvolved() {
               items={communityPeople}
               desktopGridClassName="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-5 sm:gap-6 w-full max-w-[1760px] mx-auto"
               renderItem={(person) => {
-                const IconComponent = person.icon;
+                const IconComponent =
+                  person?.icon && typeof person.icon === 'function' ? person.icon : Heart;
                 return (
                   <div key={person.id} className="flex flex-col items-center text-center p-4 bg-white md:bg-transparent rounded-2xl border border-[#EEEEEE] md:border-0 shadow-sm md:shadow-none h-full justify-between">
                     <div className="flex flex-col items-center">
                       {/* Circular Portrait with Bottom-Right Icon Badge */}
                       <div className="relative mb-4 group">
-                        <img
-                          src={person.image}
-                          alt={person.name}
-                          loading="lazy"
-                          onError={(e) => {
-                            e.currentTarget.src = person.fallbackImage;
-                          }}
-                          className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-4 border-white shadow-md transition-transform duration-300 group-hover:scale-105"
-                        />
-                        <div className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-md border-2 border-white">
+                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white shadow-md bg-[#FFF9F5] transition-transform duration-300 group-hover:scale-105">
+                          <SmoothImage
+                            src={person.image}
+                            alt={person.name || 'Team member'}
+                            fallbackSrc={person.fallbackImage || "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"}
+                            containerClassName="w-full h-full rounded-full"
+                          />
+                        </div>
+                        <div className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-md border-2 border-white z-10">
                           <IconComponent className="w-4 h-4 stroke-[2.2]" />
                         </div>
                       </div>
@@ -733,5 +754,13 @@ export default function GetInvolved() {
       {/* 7. Global Footer */}
       <Footer />
     </div>
+  );
+}
+
+export default function GetInvolved() {
+  return (
+    <GetInvolvedErrorBoundary>
+      <GetInvolvedContent />
+    </GetInvolvedErrorBoundary>
   );
 }
