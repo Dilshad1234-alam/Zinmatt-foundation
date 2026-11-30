@@ -142,13 +142,13 @@ export default function ContactUs() {
         {/* =========================================================================
             SECTION 1: Full-Width Vibrant Hero Banner (Clear & Prominent)
             ========================================================================= */}
-        <section className="relative overflow-hidden bg-[#1E1E1E]">
+        <section className="relative w-full min-h-[560px] sm:min-h-[600px] lg:min-h-[650px] flex items-center overflow-hidden bg-[#1E1E1E]">
           {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
           <div className="absolute inset-0 z-0">
             <img
               src="https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"
               alt="Community contact and collaboration"
-              className="w-full h-full object-cover object-center brightness-95 saturate-105"
+              className="w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] brightness-95 saturate-105"
               onError={(e) => {
                 e.currentTarget.src =
                   'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
@@ -158,8 +158,8 @@ export default function ContactUs() {
             <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/60" />
           </div>
 
-          {/* Banner Content (Taller, Larger Hero with no pill circle) */}
-          <div className="relative z-10 py-18 sm:py-24 lg:py-28 min-h-[360px] sm:min-h-[420px] md:min-h-[460px] flex flex-col justify-center text-center text-white px-4 sm:px-6">
+          {/* Banner Content - Matched to Home Hero Height */}
+          <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20 flex flex-col justify-center text-center text-white px-4 sm:px-6">
             <Container size="default">
               <div className="max-w-3xl mx-auto flex flex-col items-center">
                 {/* Bold Arial H1 */}

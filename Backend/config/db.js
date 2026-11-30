@@ -388,9 +388,9 @@ const seedDefaultHomePageConfig = async () => {
         primaryBtnLabel: 'Support Our Cause',
         secondaryBtnLabel: 'Explore Our Mission',
         heroImage:
-          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
         imageUrl:
-          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
         supportersTitle: '+2,500 Supporters & Volunteers',
         supportersSubtitle: 'Standing with our grassroots mission',
         trustBadges: ['80G Tax Exempt', '100% Verified Field Programs', 'Transparent Allocation'],
@@ -539,9 +539,7 @@ const seedDefaultHomePageConfig = async () => {
             description:
               'Lend your time, teaching skills, medical expertise, or event coordination on the ground.',
             imageUrl:
-              'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
-            image:
-              'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
+              'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
             linkLabel: 'LEARN MORE',
             icon: 'Users',
             link: '/get-involved',
@@ -552,9 +550,7 @@ const seedDefaultHomePageConfig = async () => {
             description:
               'Fund tuition, learning kits, school bags, and digital tablets to keep vulnerable children in school.',
             imageUrl:
-              'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-            image:
-              'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+              'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
             linkLabel: 'LEARN MORE',
             icon: 'GraduationCap',
             link: '/get-involved',
@@ -565,9 +561,7 @@ const seedDefaultHomePageConfig = async () => {
             description:
               'Sponsor monthly elder medicines, Braille kits for visually impaired youth, or clean environment drives.',
             imageUrl:
-              'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=800&q=80',
-            image:
-              'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=800&q=80',
+              'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
             linkLabel: 'LEARN MORE',
             icon: 'Heart',
             link: '/get-involved',
@@ -579,8 +573,6 @@ const seedDefaultHomePageConfig = async () => {
               'Collaborate with us for compliant corporate CSR grants, employee giving drives, and community projects.',
             imageUrl:
               'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80',
-            image:
-              'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80',
             linkLabel: 'LEARN MORE',
             icon: 'Award',
             link: '/contact',
@@ -591,9 +583,7 @@ const seedDefaultHomePageConfig = async () => {
             description:
               'Amplify the voices of visually impaired children and isolated elders by sharing field stories.',
             imageUrl:
-              'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
-            image:
-              'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
+              'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
             linkLabel: 'LEARN MORE',
             icon: 'Share2',
             link: '/contact',

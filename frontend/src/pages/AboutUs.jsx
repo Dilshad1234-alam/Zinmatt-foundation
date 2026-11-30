@@ -10,7 +10,6 @@ import Card from '../components/ui/Card';
 import GradientIconBox from '../components/ui/GradientIconBox';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCardCarousel from '../components/ui/MobileCardCarousel';
-import SmoothImage from '../components/ui/SmoothImage';
 import {
   Heart,
   Eye,
@@ -37,17 +36,7 @@ export default function AboutUs() {
   const [aboutConfig, setAboutConfig] = useState(() => {
     try {
       const cached = localStorage.getItem('zinmatt_about_page_config');
-      if (
-        cached &&
-        !cached.includes('photo-1580582932707') &&
-        !cached.includes('photo-1503676260728') &&
-        !cached.includes('photo-1576765608535') &&
-        !cached.includes('photo-1542601906990') &&
-        !cached.includes('11445244')
-      ) {
-        return { ...EMPTY_ABOUT_CONFIG, ...JSON.parse(cached) };
-      }
-      return EMPTY_ABOUT_CONFIG;
+      return cached ? { ...EMPTY_ABOUT_CONFIG, ...JSON.parse(cached) } : EMPTY_ABOUT_CONFIG;
     } catch {
       return EMPTY_ABOUT_CONFIG;
     }
@@ -71,9 +60,6 @@ export default function AboutUs() {
             teamSection: { ...prev?.teamSection, ...(c.teamSection || {}) },
             bottomCta: { ...prev?.bottomCta, ...(c.bottomCta || {}) },
           }));
-          try {
-            localStorage.setItem('zinmatt_about_page_config', JSON.stringify(c));
-          } catch {}
         }
       })
       .catch(() => {});
@@ -149,13 +135,16 @@ export default function AboutUs() {
             </div>
 
             {/* Full-Width Wide Rounded Classroom/Community Photograph */}
-            <div className="relative rounded-xl overflow-hidden shadow-lg border border-[#EEEEEE] bg-[#FFF9F5] w-full">
-              <SmoothImage
-                src={hero.bannerImageUrl || hero.imageUrl}
+            <div className="relative rounded-xl overflow-hidden shadow-lg border border-[#EEEEEE] bg-gray-100 w-full">
+              <img
+                src={hero.bannerImageUrl || hero.imageUrl || ''}
                 alt={hero.headline || 'About ZINMATT Foundation'}
-                priority={true}
-                fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                containerClassName="w-full h-[300px] sm:h-[400px] md:h-[480px] lg:h-[560px] xl:h-[600px] rounded-xl"
+                loading="lazy"
+                className="w-full h-[300px] sm:h-[400px] md:h-[480px] lg:h-[560px] xl:h-[600px] object-cover object-center"
+                onError={(e) => {
+                  e.currentTarget.src =
+                    'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                }}
               />
             </div>
           </Container>
@@ -331,13 +320,16 @@ export default function AboutUs() {
                   >
                     <div>
                       {/* Top Landscape Image with Floating Pillar Badge */}
-                      <div className="relative h-48 sm:h-52 md:h-56 w-full bg-[#FFF9F5] overflow-hidden">
-                        <SmoothImage
+                      <div className="relative h-48 sm:h-52 md:h-56 w-full bg-gray-100 overflow-hidden">
+                        <img
                           src={pillar.image || pillar.imageUrl}
-                          alt={pillar.title || 'Pillar photo'}
-                          fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                          containerClassName="w-full h-full"
-                          className="transition-transform duration-500 hover:scale-105"
+                          alt={pillar.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                          onError={(e) => {
+                            e.currentTarget.src =
+                              'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                          }}
                         />
                         {/* Top-Left Floating Badge */}
                         <div className="absolute top-3 left-3 inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/95 backdrop-blur-md shadow-md border border-[#EEEEEE]">
@@ -573,13 +565,16 @@ export default function AboutUs() {
                     </div>
 
                     {/* Circular Portrait with Warm Ring */}
-                    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-3 border-[#FFF0E8] ring-2 ring-[#FB7336]/35 overflow-hidden shadow-sm flex-shrink-0 bg-[#FFF9F5] group-hover:scale-105 transition-transform duration-300">
-                      <SmoothImage
+                    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-3 border-[#FFF0E8] ring-2 ring-[#FB7336]/35 overflow-hidden shadow-sm flex-shrink-0 bg-gray-100 group-hover:scale-105 transition-transform duration-300">
+                      <img
                         src={member.image || member.avatarUrl}
-                        alt={member.name || 'Team member'}
-                        fallbackSrc="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
-                        containerClassName="w-full h-full rounded-full"
-                        className="object-top"
+                        alt={member.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-top"
+                        onError={(e) => {
+                          e.currentTarget.src =
+                            'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
+                        }}
                       />
                     </div>
 

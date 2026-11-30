@@ -6,7 +6,6 @@ import Container from '../components/ui/Container';
 import Button from '../components/ui/Button';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCardCarousel from '../components/ui/MobileCardCarousel';
-import SmoothImage from '../components/ui/SmoothImage';
 import api from '../lib/api';
 import {
   Heart,
@@ -172,23 +171,24 @@ export default function Gallery() {
         {/* =========================================================================
             SECTION 1: Full-Width Vibrant Hero Banner (Clear, Taller & No Heavy Blur)
             ========================================================================= */}
-        <section className="relative overflow-hidden bg-[#1E1E1E]">
+        <section className="relative w-full min-h-[560px] sm:min-h-[600px] lg:min-h-[650px] flex items-center overflow-hidden bg-[#1E1E1E]">
           {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
           <div className="absolute inset-0 z-0">
-            <SmoothImage
+            <img
               src="https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"
               alt="Stories of change"
-              priority={true}
-              fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-              containerClassName="w-full h-full"
-              className="brightness-95 saturate-105"
+              className="w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] brightness-95 saturate-105"
+              onError={(e) => {
+                e.currentTarget.src =
+                  'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+              }}
             />
             {/* Subtle clear gradient scrim - dark on left for text legibility, transparent/light on right to show photo clearly */}
             <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/50 to-black/30" />
           </div>
 
-          {/* Banner Content (Taller, Larger Hero with no pill circle) */}
-          <div className="relative z-10 py-16 sm:py-20 lg:py-24 min-h-[340px] sm:min-h-[400px] md:min-h-[440px] flex flex-col justify-center text-left text-white px-4 sm:px-6">
+          {/* Banner Content - Matched to Home Hero Height */}
+          <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20 flex flex-col justify-center text-center text-white px-4 sm:px-6">
             <Container size="default">
               <div className="max-w-3xl">
                 {/* Bold Arial H1 */}
@@ -252,12 +252,14 @@ export default function Gallery() {
                   className="group relative rounded-2xl overflow-hidden shadow-sm hover:shadow-lg border border-[#EEEEEE] bg-gray-900 cursor-pointer h-64 sm:h-72 lg:h-[280px] transition-all duration-300 hover:-translate-y-1 w-full"
                 >
                   {/* Photo */}
-                  <SmoothImage
+                  <img
                     src={item.image}
                     alt={item.alt || item.title || 'ZINMATT Gallery Moment'}
-                    fallbackSrc={item.fallbackImage || "https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"}
-                    containerClassName="w-full h-full"
-                    className="transition-transform duration-500 group-hover:scale-105"
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.src = item.fallbackImage;
+                    }}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
 
                   {/* Dark Gradient Overlay */}
@@ -335,12 +337,14 @@ export default function Gallery() {
                   className="relative rounded-2xl overflow-hidden shadow-md group h-[360px] sm:h-[400px] border border-[#EEEEEE] bg-gray-900 transition-all duration-300 hover:-translate-y-1 w-full"
                 >
                   {/* Full-bleed Photo */}
-                  <SmoothImage
+                  <img
                     src={card.image}
-                    alt={card.title || 'Snapshot photo'}
-                    fallbackSrc={card.fallbackImage || "https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"}
-                    containerClassName="w-full h-full"
-                    className="transition-transform duration-500 group-hover:scale-105"
+                    alt={card.title}
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.src = card.fallbackImage;
+                    }}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
 
                   {/* Dark Bottom Gradient Scrim */}
@@ -427,11 +431,10 @@ export default function Gallery() {
           >
             {/* Modal Image */}
             <div className="relative w-full h-[280px] sm:h-[380px] bg-black">
-              <SmoothImage
+              <img
                 src={activeModalItem.image}
-                alt={activeModalItem.title || 'Modal item'}
-                priority={true}
-                containerClassName="w-full h-full"
+                alt={activeModalItem.title}
+                className="w-full h-full object-cover"
               />
               <button
                 type="button"

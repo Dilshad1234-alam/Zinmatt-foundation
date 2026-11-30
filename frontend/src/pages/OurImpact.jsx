@@ -8,7 +8,6 @@ import Card from '../components/ui/Card';
 import GradientIconBox from '../components/ui/GradientIconBox';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCardCarousel from '../components/ui/MobileCardCarousel';
-import SmoothImage from '../components/ui/SmoothImage';
 import api from '../lib/api';
 import {
   Heart,
@@ -145,23 +144,24 @@ export default function OurImpact() {
         {/* =========================================================================
             SECTION 1: Full-Width Vibrant Hero Banner + 4-Item Horizontal Strip
             ========================================================================= */}
-        <section className="relative overflow-hidden bg-[#1E1E1E]">
+        <section className="relative w-full min-h-[560px] sm:min-h-[600px] lg:min-h-[650px] flex items-center overflow-hidden bg-[#1E1E1E]">
           {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
           <div className="absolute inset-0 z-0">
-            <SmoothImage
+            <img
               src={impactConfig?.hero?.bannerImage || "https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"}
               alt={impactConfig?.hero?.alt || "Community impact background"}
-              priority={true}
-              fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-              containerClassName="w-full h-full"
-              className="brightness-95 saturate-105"
+              className="w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] brightness-95 saturate-105"
+              onError={(e) => {
+                e.currentTarget.src =
+                  'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+              }}
             />
             {/* Subtle light scrim - no heavy black blur */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/60" />
           </div>
 
-          {/* Banner Content - Larger, Taller Hero Banner */}
-          <div className="relative z-10 py-20 sm:py-28 lg:py-36 min-h-[380px] sm:min-h-[460px] md:min-h-[520px] flex flex-col justify-center text-center text-white px-4 sm:px-6">
+          {/* Banner Content - Matched to Home Hero Height */}
+          <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20 flex flex-col justify-center text-center text-white px-4 sm:px-6">
             <Container size="default">
               {/* Bold Arial H1 */}
               <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-[52px] leading-[1.2] tracking-tight mb-4 max-w-4xl mx-auto drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
@@ -228,12 +228,14 @@ export default function OurImpact() {
                 >
                   {/* Card Top Image */}
                   <div className="relative w-full h-44 sm:h-48 md:h-52 overflow-hidden bg-[#FFF9F5]">
-                    <SmoothImage
+                    <img
                       src={card.image}
                       alt={card.alt || card.title || 'ZINMATT impact program'}
-                      fallbackSrc={card.fallbackImage || "https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"}
-                      containerClassName="w-full h-full"
-                      className="transition-transform duration-500 group-hover:scale-105"
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = card.fallbackImage;
+                      }}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   </div>
 
@@ -298,14 +300,15 @@ export default function OurImpact() {
 
                     {/* Author Bio */}
                     <div className="flex items-center gap-3 pt-3.5 border-t border-[#EEEEEE]">
-                      <div className="w-10 h-10 rounded-full overflow-hidden border border-[#FB7336]/30 flex-shrink-0 bg-[#FFF9F5]">
-                        <SmoothImage
-                          src={item.image}
-                          alt={item.name || 'Author photo'}
-                          fallbackSrc={item.fallbackImage || "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"}
-                          containerClassName="w-full h-full rounded-full"
-                        />
-                      </div>
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.src = item.fallbackImage;
+                        }}
+                        className="w-10 h-10 rounded-full object-cover border border-[#FB7336]/30 flex-shrink-0"
+                      />
                       <div className="min-w-0">
                         <h4 className="font-['Arial',_Helvetica,_sans-serif] text-[#242424] font-bold text-xs sm:text-sm leading-tight truncate">
                           {item.name}
@@ -330,15 +333,19 @@ export default function OurImpact() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center w-full">
               {/* Photo on Left (lg:col-span-6) */}
               <div className="lg:col-span-6">
-                <div className="relative rounded-2xl overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.06)] border border-[#EEEEEE] group bg-[#FFF9F5]">
-                  <SmoothImage
+                <div className="relative rounded-2xl overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.06)] border border-[#EEEEEE] group">
+                  <img
                     src="https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200"
                     alt="Community engagement and transparent fieldwork"
-                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                    containerClassName="w-full h-[340px] sm:h-[400px] lg:h-[460px]"
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                    }}
+                    className="w-full h-[340px] sm:h-[400px] lg:h-[460px] object-cover "
                   />
                   {/* Clean Bottom Caption Pill */}
-                  <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-black/5 shadow-md flex items-center gap-2 select-none z-10">
+                  <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-black/5 shadow-md flex items-center gap-2 select-none">
                     <span className="w-2 h-2 rounded-full bg-[#FB7336]" />
                     <span className="text-xs font-bold text-[#242424] tracking-wide uppercase">
                       Verified Ground Audits

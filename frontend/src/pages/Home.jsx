@@ -10,7 +10,6 @@ import Card from '../components/ui/Card';
 import GradientIconBox from '../components/ui/GradientIconBox';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCarousel from '../components/ui/MobileCarousel';
-import SmoothImage from '../components/ui/SmoothImage';
 import {
   Heart,
   GraduationCap,
@@ -43,9 +42,6 @@ export default function Home() {
         if (isMounted && res) {
           const cfg = res.config || res;
           setHomeConfig(cfg);
-          try {
-            localStorage.setItem('zinmatt_home_page_config', JSON.stringify(cfg));
-          } catch {}
         }
       })
       .catch((err) => {
@@ -53,16 +49,7 @@ export default function Home() {
         try {
           const cached = localStorage.getItem('zinmatt_home_page_config');
           const cachedSections = localStorage.getItem('zinmatt_home_sections');
-          // Guard against stale non-Indian stock photo caches
-          if (
-            cached &&
-            !cached.includes('photo-1580582932707') &&
-            !cached.includes('photo-1503676260728') &&
-            !cached.includes('photo-1576765608535') &&
-            !cached.includes('photo-1542601906990') &&
-            !cached.includes('11445244') &&
-            !cached.includes('6646918')
-          ) {
+          if (cached) {
             const parsed = JSON.parse(cached);
             setHomeConfig({
               ...parsed,
@@ -162,63 +149,7 @@ export default function Home() {
   const defaultInitiatives = [];
   const defaultInitiativePhotoStrip = [];
   const defaultCoreValues = [];
-  const defaultHelpCards = [
-    {
-      id: 'help-1',
-      title: 'Volunteer With Us',
-      description:
-        'Lend your time, teaching skills, medical expertise, or event coordination on the ground.',
-      image:
-        'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80',
-      icon: Users,
-      linkLabel: 'LEARN MORE',
-      link: '/get-involved',
-    },
-    {
-      id: 'help-2',
-      title: 'Sponsor a Child',
-      description:
-        'Fund tuition, learning kits, school bags, and digital tablets to keep vulnerable children in school.',
-      image:
-        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
-      icon: GraduationCap,
-      linkLabel: 'LEARN MORE',
-      link: '/get-involved',
-    },
-    {
-      id: 'help-3',
-      title: 'Support Our Causes',
-      description:
-        'Sponsor monthly elder medicines, Braille kits for visually impaired youth, or clean environment drives.',
-      image:
-        'https://images.unsplash.com/photo-1532629345422-7515f3d16bb6?auto=format&fit=crop&w=800&q=80',
-      icon: Heart,
-      linkLabel: 'LEARN MORE',
-      link: '/get-involved',
-    },
-    {
-      id: 'help-4',
-      title: 'CSR & Partnerships',
-      description:
-        'Collaborate with us for compliant corporate CSR grants, employee giving drives, and community projects.',
-      image:
-        'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80',
-      icon: Award,
-      linkLabel: 'LEARN MORE',
-      link: '/contact',
-    },
-    {
-      id: 'help-5',
-      title: 'Spread Awareness',
-      description:
-        'Amplify the voices of visually impaired children and isolated elders by sharing field stories.',
-      image:
-        'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
-      icon: Share2,
-      linkLabel: 'LEARN MORE',
-      link: '/contact',
-    },
-  ];
+  const defaultHelpCards = [];
   const defaultStoryItems = [];
 
   // Dynamic Content Bindings
@@ -268,21 +199,11 @@ export default function Home() {
   const displayedPhotoStrip =
     homeConfig?.initiativesShowcase?.photoStrip &&
     homeConfig.initiativesShowcase.photoStrip.length > 0
-      ? homeConfig.initiativesShowcase.photoStrip.map((img, i) => {
-          const rawUrl = typeof img === 'string' ? img : (img?.imageUrl || img?.image || '');
-          const fallbackUrls = [
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-            'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
-            'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
-            'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-          ];
-          return {
-            id: `strip-${i}`,
-            image: rawUrl || fallbackUrls[i % fallbackUrls.length],
-            alt: (typeof img === 'object' && img?.alt) ? img.alt : `Field highlight photo ${i + 1}`,
-          };
-        })
+      ? homeConfig.initiativesShowcase.photoStrip.map((img, i) => ({
+          id: `strip-${i}`,
+          image: img,
+          alt: `Field highlight photo ${i + 1}`,
+        }))
       : [];
 
   // Section 4: Core Values
@@ -302,19 +223,21 @@ export default function Home() {
   const displayedHelpCards =
     homeConfig?.getInvolvedSection?.cards &&
     homeConfig.getInvolvedSection.cards.length > 0
-      ? homeConfig.getInvolvedSection.cards.map((c, i) => {
-          const fallbackCard = defaultHelpCards[i % defaultHelpCards.length] || defaultHelpCards[0];
-          return {
-            id: c.id || `help-${i}`,
-            title: c.title || fallbackCard.title,
-            description: c.description || fallbackCard.description,
-            image: c.imageUrl || c.image || fallbackCard.image,
-            icon: resolveIcon(c.icon) || fallbackCard.icon,
-            linkLabel: c.linkLabel || fallbackCard.linkLabel,
-            link: c.link || fallbackCard.link,
-          };
-        })
-      : defaultHelpCards;
+      ? homeConfig.getInvolvedSection.cards.map((c, i) => ({
+          id: c.id || `help-${i}`,
+          title: c.title || defaultHelpCards[i % defaultHelpCards.length]?.title || '',
+          description:
+            c.description ||
+            '',
+          image:
+            c.imageUrl ||
+            c.image ||
+            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          icon: resolveIcon(c.icon),
+          linkLabel: c.linkLabel || 'Learn More',
+          link: c.link || '/get-involved',
+        }))
+      : [];
 
   // Section 7: Categories and Stories
   const displayedCategories =
@@ -357,43 +280,42 @@ export default function Home() {
     const heroBadges =
       homeConfig?.hero?.trustBadges && homeConfig.hero.trustBadges.length > 0
         ? homeConfig.hero.trustBadges
-        : ['80G Tax Exempt', '100% Verified Field Programs', 'Transparent Allocation'];
-
-    const heroBannerImg =
-      homeConfig?.hero?.heroImage ||
-      homeConfig?.hero?.imageUrl ||
-      'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600';
+        : ['80G Compliant', 'Transparent Reporting', 'Community-First'];
 
     return (
       <section
         key="sec-hero"
         id="hero"
-        className="relative w-full min-h-[500px] sm:min-h-[560px] lg:min-h-[620px] flex items-center bg-[#242424] overflow-hidden"
+        className="relative w-full min-h-[460px] sm:min-h-[500px] lg:min-h-[520px] flex items-center bg-gray-950 overflow-hidden"
       >
-        {/* Full Background Banner Image - spans the entire hero from edge to edge without any blur */}
-        <SmoothImage
-          src={heroBannerImg}
-          alt="ZINMATT Foundation grassroots field operations and learning empowerment"
-          priority={true}
-          fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600"
-          containerClassName="absolute inset-0 w-full h-full"
-          className="w-full h-full object-cover object-center"
+        <img
+          src={
+            homeConfig?.hero?.heroImage ||
+            homeConfig?.hero?.imageUrl ||
+            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600'
+          }
+          alt="Elder and child smiling warmly together, supported by ZINMATT Foundation"
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] transition-transform duration-1000 scale-100"
+          onError={(e) => {
+            e.currentTarget.src =
+              'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
+          }}
         />
 
-        {/* Gentle natural contrast gradient on the left so text is crisp and readable, while the full background image remains bright and clearly visible with zero blur */}
-        <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 via-50% to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/85 via-50% to-black/30 lg:to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/25 pointer-events-none" />
 
-        {/* Hero Content overlaid directly on top of the full background image, aligned to the LEFT */}
         <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20">
           <Container>
-            <div className="w-full max-w-2xl lg:max-w-[680px] text-left space-y-4 sm:space-y-5">
+            <div className="max-w-3xl lg:max-w-[780px] space-y-4 sm:space-y-5">
               {/* Small Accent Tag */}
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-black/40 border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider select-none shadow-sm">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider select-none shadow-sm">
                 <span>{homeConfig?.hero?.accentTag || 'MAKING A DIFFERENCE TOGETHER'}</span>
               </div>
 
               {/* Bold Arial Hero H1 with Signature Brand Gradient Accent */}
-              <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.15] tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+              <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.15] tracking-tight drop-shadow-md">
                 {headlinePart1 && <span className="block">{headlinePart1}</span>}
                 {headlinePart2 && (
                   <span className="block mt-1 sm:mt-1.5 bg-gradient-to-r from-[#FB7336] via-[#FBA836] to-[#FCC241] bg-clip-text text-transparent">
@@ -404,7 +326,7 @@ export default function Home() {
               </h1>
 
               {/* Crisp Concise Subtext */}
-              <p className="font-sans text-white/95 text-sm sm:text-base lg:text-lg leading-relaxed max-w-xl font-normal drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+              <p className="font-sans text-white/90 text-sm sm:text-base lg:text-lg leading-relaxed max-w-xl font-normal drop-shadow-sm">
                 {homeConfig?.hero?.description ||
                   homeConfig?.hero?.subheadline ||
                   'Empowering children with education, supporting visually impaired youth, caring for elders, and building cleaner communities across India.'}
@@ -417,7 +339,7 @@ export default function Home() {
                   size="lg"
                   iconPosition="left"
                   onClick={() => openDonateModal()}
-                  className="w-full sm:w-auto justify-center shadow-xl shadow-[#FB7336]/30 hover:shadow-2xl hover:scale-[1.02] transition-all cursor-pointer font-bold"
+                  className="w-full sm:w-auto justify-center shadow-xl shadow-[#FB7336]/30 hover:shadow-2xl hover:scale-[1.02] transition-all cursor-pointer"
                 >
                   {homeConfig?.hero?.primaryBtnLabel ||
                     homeConfig?.hero?.primaryCtaLabel ||
@@ -429,7 +351,7 @@ export default function Home() {
                   size="lg"
                   icon={ArrowRight}
                   iconPosition="right"
-                  className="w-full sm:w-auto justify-center bg-white/95 hover:bg-white text-[#242424] border-white/40 shadow-sm hover:scale-[1.02] transition-all font-bold"
+                  className="w-full sm:w-auto justify-center bg-white/95 hover:bg-white text-[#242424] border-white/40 shadow-sm hover:scale-[1.02] transition-all backdrop-blur-sm"
                   onClick={() => {
                     document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' });
                   }}
@@ -444,7 +366,7 @@ export default function Home() {
               <div className="flex items-center gap-3 pt-1 select-none">
                 <div className="flex items-center -space-x-2.5">
                   <img
-                    src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80"
+                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
                     alt="ZINMATT Supporter"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
@@ -453,7 +375,7 @@ export default function Home() {
                     }}
                   />
                   <img
-                    src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80"
+                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
                     alt="ZINMATT Volunteer"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
@@ -462,7 +384,7 @@ export default function Home() {
                     }}
                   />
                   <img
-                    src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80"
+                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
                     alt="ZINMATT Field Worker"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
@@ -471,7 +393,7 @@ export default function Home() {
                     }}
                   />
                   <img
-                    src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80"
+                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
                     alt="ZINMATT Community Member"
                     className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
                     onError={(e) => {
@@ -481,10 +403,10 @@ export default function Home() {
                   />
                 </div>
                 <div className="text-left">
-                  <div className="font-['Arial'] font-bold text-xs sm:text-sm text-white leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
+                  <div className="font-['Arial'] font-bold text-xs sm:text-sm text-white leading-tight">
                     {homeConfig?.hero?.supportersTitle || '+2,500 Supporters & Volunteers'}
                   </div>
-                  <div className="text-[11px] text-white/90 font-medium drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                  <div className="text-[11px] text-white/80 font-medium">
                     {homeConfig?.hero?.supportersSubtitle || 'Standing with our grassroots mission'}
                   </div>
                 </div>
@@ -497,7 +419,7 @@ export default function Home() {
                   return (
                     <div key={idx} className="flex items-center gap-2">
                       <Icon className="w-4 h-4 text-[#FCC241] flex-shrink-0" />
-                      <span className="font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">{badge}</span>
+                      <span className="font-semibold text-white">{badge}</span>
                     </div>
                   );
                 })}
@@ -533,41 +455,53 @@ export default function Home() {
 
                 <div className="relative z-10 grid grid-cols-3 gap-2.5 sm:gap-4 items-center w-full">
                   {/* Pill 1 */}
-                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-[#FFF9F5] group">
-                    <SmoothImage
+                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-gray-100 group">
+                    <img
                       src={
                         archImages[0] ||
                         'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200'
                       }
                       alt="Children learning happily in supported classroom"
-                      fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                      containerClassName="w-full h-full rounded-full"
+                      loading="lazy"
+                      className="w-full h-full object-cover object-center"
+                      onError={(e) => {
+                        e.currentTarget.src =
+                          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                      }}
                     />
                   </div>
 
                   {/* Pill 2 */}
-                  <div className="h-52 sm:h-72 md:h-80 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-xl bg-[#FFF9F5] -mt-2 sm:-mt-4 group">
-                    <SmoothImage
+                  <div className="h-52 sm:h-72 md:h-80 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-xl bg-gray-100 -mt-2 sm:-mt-4 group">
+                    <img
                       src={
                         archImages[1] ||
                         'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200'
                       }
                       alt="Volunteer assisting a child with specialized learning tools"
-                      fallbackSrc="https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                      containerClassName="w-full h-full rounded-full"
+                      loading="lazy"
+                      className="w-full h-full object-cover object-center"
+                      onError={(e) => {
+                        e.currentTarget.src =
+                          'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                      }}
                     />
                   </div>
 
                   {/* Pill 3 */}
-                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-[#FFF9F5] mt-2 sm:mt-4 group">
-                    <SmoothImage
+                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-gray-100 mt-2 sm:mt-4 group">
+                    <img
                       src={
                         archImages[2] ||
                         'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200'
                       }
                       alt="Healthcare and empathetic support for elderly citizens"
-                      fallbackSrc="https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                      containerClassName="w-full h-full rounded-full"
+                      loading="lazy"
+                      className="w-full h-full object-cover object-center"
+                      onError={(e) => {
+                        e.currentTarget.src =
+                          'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80';
+                      }}
                     />
                   </div>
                 </div>
@@ -671,15 +605,19 @@ export default function Home() {
           renderItem={(item) => (
             <div className="w-full rounded-2xl bg-[#FFFFFF] border border-[#EEEEEE] overflow-hidden shadow-sm flex flex-col justify-between h-full">
               <div>
-                <div className="relative h-48 w-full overflow-hidden bg-[#FFF9F5]">
-                  <SmoothImage
+                <div className="relative h-48 w-full overflow-hidden bg-gray-100">
+                  <img
                     src={item.image}
-                    alt={item.title || 'Initiative program'}
-                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                    containerClassName="w-full h-full"
+                    alt={item.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                    }}
                   />
                   {item.badge && (
-                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-md text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE] z-10">
+                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE]">
                       {item.badge}
                     </div>
                   )}
@@ -726,15 +664,18 @@ export default function Home() {
               className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group"
             >
               <div>
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#FFF9F5]">
-                  <SmoothImage
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100">
+                  <img
                     src={item.image}
-                    alt={item.title || 'Initiative program'}
-                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                    containerClassName="w-full h-full"
-                    className="transition-transform duration-500 group-hover:scale-105"
+                    alt={item.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                    }}
                   />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-md text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE] z-10">
+                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE]">
                     {item.badge}
                   </div>
                 </div>
@@ -773,12 +714,16 @@ export default function Home() {
           <MobileCarousel
             items={displayedPhotoStrip}
             renderItem={(photo) => (
-              <div className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm bg-[#FFF9F5]">
-                <SmoothImage
+              <div className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm bg-gray-100">
+                <img
                   src={photo.image}
-                  alt={photo.alt || 'Field highlight'}
-                  fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                  containerClassName="w-full h-full"
+                  alt={photo.alt}
+                  loading="lazy"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.src =
+                      'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                  }}
                 />
               </div>
             )}
@@ -788,14 +733,17 @@ export default function Home() {
             {displayedPhotoStrip.map((photo) => (
               <div
                 key={photo.id}
-                className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm hover:shadow-md transition-all duration-300 group bg-[#FFF9F5]"
+                className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm hover:shadow-md transition-all duration-300 group bg-gray-100"
               >
-                <SmoothImage
+                <img
                   src={photo.image}
-                  alt={photo.alt || 'Field highlight'}
-                  fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                  containerClassName="w-full h-full"
-                  className="transition-transform duration-700 group-hover:scale-105"
+                  alt={photo.alt}
+                  loading="lazy"
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  onError={(e) => {
+                    e.currentTarget.src =
+                      'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                  }}
                 />
               </div>
             ))}
@@ -918,12 +866,15 @@ export default function Home() {
           className="mb-4 sm:mb-5"
           renderItem={(card) => (
             <div className="relative rounded-2xl overflow-hidden min-h-[320px] shadow-md group flex flex-col justify-between p-5 border border-[#EEEEEE] bg-gray-900 w-full h-full">
-              <SmoothImage
+              <img
                 src={card.image}
-                alt={card.title || 'Help initiative'}
-                fallbackSrc={card.image || "https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80"}
-                containerClassName="absolute inset-0 w-full h-full"
-                className="transition-transform duration-700 group-hover:scale-105"
+                alt={card.title}
+                loading="lazy"
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                onError={(e) => {
+                  e.currentTarget.src =
+                    'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
+                }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20 pointer-events-none" />
 
@@ -960,12 +911,15 @@ export default function Home() {
               key={card.id}
               className="relative rounded-2xl overflow-hidden min-h-[300px] sm:min-h-[340px] shadow-md group flex flex-col justify-between p-5 border border-[#EEEEEE] bg-gray-900"
             >
-              <SmoothImage
+              <img
                 src={card.image}
-                alt={card.title || 'Help initiative'}
-                fallbackSrc={card.image || "https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=800&q=80"}
-                containerClassName="absolute inset-0 w-full h-full"
-                className="transition-transform duration-700 group-hover:scale-105"
+                alt={card.title}
+                loading="lazy"
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                onError={(e) => {
+                  e.currentTarget.src =
+                    'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
+                }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20 pointer-events-none" />
 
@@ -1144,15 +1098,18 @@ export default function Home() {
           renderItem={(item) => (
             <div className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm flex flex-col group w-full h-full justify-between">
               <div>
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#FFF9F5]">
-                  <SmoothImage
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100">
+                  <img
                     src={item.image}
                     alt={item.title}
-                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                    containerClassName="w-full h-full"
+                    loading="lazy"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                    }}
                   />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm z-10">
+                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm">
                     {item.tag}
                   </div>
                 </div>
@@ -1184,15 +1141,18 @@ export default function Home() {
               className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group justify-between"
             >
               <div>
-                <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-[#FFF9F5]">
-                  <SmoothImage
+                <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-gray-100">
+                  <img
                     src={item.image}
                     alt={item.title}
-                    fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                    containerClassName="w-full h-full"
+                    loading="lazy"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    onError={(e) => {
+                      e.currentTarget.src =
+                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                    }}
                   />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm z-10">
+                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm">
                     {item.tag}
                   </div>
                 </div>

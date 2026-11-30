@@ -8,7 +8,6 @@ import Card from '../components/ui/Card';
 import GradientIconBox from '../components/ui/GradientIconBox';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCardCarousel from '../components/ui/MobileCardCarousel';
-import SmoothImage from '../components/ui/SmoothImage';
 import api from '../lib/api';
 import {
   Heart,
@@ -239,15 +238,7 @@ export default function OurInitiatives() {
 
     try {
       const cached = localStorage.getItem('zinmatt_initiatives_config');
-      // Guard against stale non-Indian stock photo caches
-      if (
-        cached &&
-        !cached.includes('11445244') &&
-        !cached.includes('photo-1580582932707') &&
-        !cached.includes('photo-1503676260728') &&
-        !cached.includes('photo-1576765608535') &&
-        !cached.includes('photo-1542601906990')
-      ) {
+      if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && typeof parsed === 'object') {
           const mergedCats = extractCategories(parsed);
@@ -261,27 +252,25 @@ export default function OurInitiatives() {
               ...(parsed.coreInitiatives || {}),
               categories: mergedCats,
             },
-            hero: { ...(prev?.hero ?? {}), ...(parsed.hero || {}) },
+            hero: { ...prev.hero, ...(parsed.hero || {}) },
             methodology: {
-              ...(prev?.methodology ?? {}),
+              ...prev.methodology,
               ...(parsed.systemicDelivery || parsed.methodology || {}),
               items:
                 parsed.systemicDelivery?.items ||
                 parsed.methodology?.items ||
-                prev?.methodology?.items ||
-                [],
+                prev.methodology.items,
             },
             impactHighlights: {
-              ...(prev?.impactHighlights ?? {}),
+              ...prev.impactHighlights,
               ...(parsed.getInvolved || parsed.impactHighlights || {}),
               items:
                 parsed.getInvolved?.items ||
                 parsed.impactHighlights?.items ||
-                prev?.impactHighlights?.items ||
-                [],
+                prev.impactHighlights.items,
             },
             bottomCta: {
-              ...(prev?.bottomCta ?? {}),
+              ...prev.bottomCta,
               ...(parsed.getInvolved?.bottomCta || parsed.bottomCta || {}),
             },
           }));
@@ -307,38 +296,32 @@ export default function OurInitiatives() {
             ...cfg,
             categories: mergedCats,
             coreInitiatives: {
-              ...(prev?.coreInitiatives ?? {}),
+              ...prev.coreInitiatives,
               ...(cfg.coreInitiatives || {}),
               categories: mergedCats,
             },
-            hero: { ...(prev?.hero ?? {}), ...(cfg.hero || {}) },
+            hero: { ...prev.hero, ...(cfg.hero || {}) },
             methodology: {
-              ...(prev?.methodology ?? {}),
+              ...prev.methodology,
               ...(cfg.systemicDelivery || cfg.methodology || {}),
               items:
                 cfg.systemicDelivery?.items ||
                 cfg.methodology?.items ||
-                prev?.methodology?.items ||
-                [],
+                prev.methodology.items,
             },
             impactHighlights: {
-              ...(prev?.impactHighlights ?? {}),
+              ...prev.impactHighlights,
               ...(cfg.getInvolved || cfg.impactHighlights || {}),
               items:
                 cfg.getInvolved?.items ||
                 cfg.impactHighlights?.items ||
-                prev?.impactHighlights?.items ||
-                [],
+                prev.impactHighlights.items,
             },
             bottomCta: {
-              ...(prev?.bottomCta ?? {}),
+              ...prev.bottomCta,
               ...(cfg.getInvolved?.bottomCta || cfg.bottomCta || {}),
             },
           }));
-
-          try {
-            localStorage.setItem('zinmatt_initiatives_config', JSON.stringify(cfg));
-          } catch {}
         }
       } catch (err) {
         console.warn('Live initiatives config load error:', err);
@@ -569,26 +552,9 @@ export default function OurInitiatives() {
             ========================================================================= */}
         <section
           id="category-showcase-section"
-          className="w-full"
+          key={activeCategory?.id || 'active-category'}
+          className="w-full animate-fade-in transition-all duration-300"
         >
-          {activeCards.length === 0 && (
-            <div className="py-10 sm:py-14 bg-[#FFFFFF] border-b border-[#EEEEEE]/70">
-              <Container size="default">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-                  <div className="lg:col-span-6">
-                    <div className="w-full h-[320px] sm:h-[400px] lg:h-[440px] rounded-2xl bg-[#FFF9F5] border border-[#EEEEEE] animate-pulse" />
-                  </div>
-                  <div className="lg:col-span-6 space-y-4">
-                    <div className="w-32 h-6 rounded-full bg-[#FFF0E8] animate-pulse" />
-                    <div className="w-3/4 h-8 rounded-xl bg-[#FFF9F5] animate-pulse" />
-                    <div className="w-full h-20 rounded-xl bg-[#FFF9F5] animate-pulse" />
-                    <div className="w-40 h-10 rounded-xl bg-[#FFF0E8] animate-pulse" />
-                  </div>
-                </div>
-              </Container>
-            </div>
-          )}
-
           {activeCards.map((card, index) => {
             const isEven = index % 2 === 1;
             const bgClass = isEven ? 'bg-[#FFF9F5]' : 'bg-[#FFFFFF]';
@@ -607,11 +573,10 @@ export default function OurInitiatives() {
             const metricText = card.metricBadge || card.metricLabel;
             const ctaText = card.ctaLabel || 'Support This Cause';
             const ctaHref = card.ctaLink || '/get-involved';
-            const cardStableKey = `init-card-${activeCategory?.id || 'cat'}-${card._id || card.id || index}`;
 
             return (
               <div
-                key={cardStableKey}
+                key={card.id || index}
                 className={`py-8 sm:py-12 lg:py-14 ${bgClass} border-b border-[#EEEEEE]/70`}
               >
                 <Container size="default">
@@ -623,18 +588,23 @@ export default function OurInitiatives() {
                       }`}
                     >
                       <div className="relative rounded-2xl overflow-hidden shadow-[0_6px_24px_rgba(0,0,0,0.08)] border border-[#EEEEEE] group bg-[#FFF9F5]">
-                        <SmoothImage
-                          src={card.imageUrl}
-                          alt={card.title || 'Initiative photo'}
-                          fallbackSrc="https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                          containerClassName="w-full h-[320px] sm:h-[400px] lg:h-[440px]"
-                          className="transition-transform duration-500 group-hover:scale-105"
-                          priority={index === 0}
+                        <img
+                          src={
+                            card.imageUrl ||
+                            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200'
+                          }
+                          alt={card.title}
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.src =
+                              'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                          }}
+                          className="w-full h-[320px] sm:h-[400px] lg:h-[440px] object-cover transition-transform duration-500 group-hover:scale-105"
                         />
 
                         {/* Floating Metric Badge Pill with pulse accent */}
                         {metricText && (
-                          <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-xl border border-black/5 shadow-md flex items-center gap-2 select-none z-10">
+                          <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-xl border border-black/5 shadow-md flex items-center gap-2 select-none">
                             <span className="w-2.5 h-2.5 rounded-full bg-[#FB7336] animate-pulse" />
                             <span className="text-xs font-bold text-[#242424] tracking-wide uppercase">
                               {metricText}

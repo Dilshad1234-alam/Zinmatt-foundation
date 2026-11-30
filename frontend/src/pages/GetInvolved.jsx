@@ -8,7 +8,6 @@ import Card from '../components/ui/Card';
 import GradientIconBox from '../components/ui/GradientIconBox';
 import SectionHeader from '../components/ui/SectionHeader';
 import MobileCardCarousel from '../components/ui/MobileCardCarousel';
-import SmoothImage from '../components/ui/SmoothImage';
 import api from '../lib/api';
 import {
   Heart,
@@ -96,17 +95,7 @@ function GetInvolvedContent() {
   const [getInvolvedConfig, setGetInvolvedConfig] = useState(() => {
     try {
       const cached = localStorage.getItem('get_involved_config_backup');
-      if (
-        cached &&
-        !cached.includes('photo-1580582932707') &&
-        !cached.includes('photo-1503676260728') &&
-        !cached.includes('photo-1576765608535') &&
-        !cached.includes('photo-1542601906990') &&
-        !cached.includes('11445244')
-      ) {
-        return JSON.parse(cached);
-      }
-      return null;
+      return cached ? JSON.parse(cached) : null;
     } catch {
       return null;
     }
@@ -264,23 +253,24 @@ function GetInvolvedContent() {
         {/* =========================================================================
             SECTION 1: Full-Width Vibrant Hero Banner with 2 Action Buttons
             ========================================================================= */}
-        <section className="relative overflow-hidden bg-[#1E1E1E]">
+        <section className="relative w-full min-h-[560px] sm:min-h-[600px] lg:min-h-[650px] flex items-center overflow-hidden bg-[#1E1E1E]">
           {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
           <div className="absolute inset-0 z-0">
-            <SmoothImage
+            <img
               src="https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"
               alt="Volunteers and community gathering"
-              priority={true}
-              fallbackSrc="https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"
-              containerClassName="w-full h-full"
-              className="brightness-95 saturate-105"
+              className="w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] brightness-95 saturate-105"
+              onError={(e) => {
+                e.currentTarget.src =
+                  'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+              }}
             />
             {/* Subtle clear scrim - no heavy black blur */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/60" />
           </div>
 
-          {/* Banner Content - Taller, Larger Hero */}
-          <div className="relative z-10 py-20 sm:py-24 lg:py-28 min-h-[380px] sm:min-h-[440px] md:min-h-[480px] flex flex-col justify-center text-center text-white px-4 sm:px-6">
+          {/* Banner Content - Matched to Home Hero Height */}
+          <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20 flex flex-col justify-center text-center text-white px-4 sm:px-6">
             <Container size="default">
               {/* Bold Arial H1 */}
               <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-[52px] leading-tight tracking-tight mb-4 max-w-4xl mx-auto drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
@@ -354,12 +344,14 @@ function GetInvolvedContent() {
                     className="group relative rounded-2xl overflow-hidden shadow-md h-[340px] sm:h-[370px] lg:h-[390px] border border-[#EEEEEE] bg-gray-900 transition-all duration-300 hover:-translate-y-1 w-full"
                   >
                     {/* Background Photo */}
-                    <SmoothImage
+                    <img
                       src={item.image}
                       alt={item.alt || item.title || 'Community initiative'}
-                      fallbackSrc={item.fallbackImage || "https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200"}
-                      containerClassName="w-full h-full"
-                      className="transition-transform duration-500 group-hover:scale-105"
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = item.fallbackImage;
+                      }}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
 
                     {/* Dark Bottom Gradient Scrim */}
@@ -683,15 +675,16 @@ function GetInvolvedContent() {
                     <div className="flex flex-col items-center">
                       {/* Circular Portrait with Bottom-Right Icon Badge */}
                       <div className="relative mb-4 group">
-                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-white shadow-md bg-[#FFF9F5] transition-transform duration-300 group-hover:scale-105">
-                          <SmoothImage
-                            src={person.image}
-                            alt={person.name || 'Team member'}
-                            fallbackSrc={person.fallbackImage || "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"}
-                            containerClassName="w-full h-full rounded-full"
-                          />
-                        </div>
-                        <div className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-md border-2 border-white z-10">
+                        <img
+                          src={person.image}
+                          alt={person.name}
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.src = person.fallbackImage;
+                          }}
+                          className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-4 border-white shadow-md transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-md border-2 border-white">
                           <IconComponent className="w-4 h-4 stroke-[2.2]" />
                         </div>
                       </div>

@@ -18,7 +18,7 @@ const homePageConfigSchema = new mongoose.Schema(
       heroImage: {
         type: String,
         default:
-          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
       },
       imageUrl: { type: String }, // Backward compatibility alias
       supportersTitle: { type: String, default: '+2,500 Supporters & Volunteers' },
