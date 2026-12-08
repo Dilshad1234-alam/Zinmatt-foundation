@@ -42,6 +42,14 @@ const galleryItemSchema = new mongoose.Schema(
       trim: true,
       default: 'Field Activity Center',
     },
+    isPinned: {
+      type: Boolean,
+      default: false,
+    },
+    views: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,

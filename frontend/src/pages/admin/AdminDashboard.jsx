@@ -13,7 +13,6 @@ import AdminAboutUsTab from './AdminAboutUsTab';
 import AdminInitiativesTab from './AdminInitiativesTab';
 import AdminImpactTab from './AdminImpactTab';
 import AppErrorBoundary from '../../components/ui/AppErrorBoundary';
-import { defaultAboutConfig } from '../../lib/defaultAboutConfig';
 import { DeleteConfirmProvider, useDeleteConfirm } from '../../components/ui/DeleteConfirmModal';
 
 import {
@@ -148,26 +147,8 @@ function AdminDashboardContent() {
     visible: true,
   });
 
-  const defaultGalleryPhotos = [];
-  const defaultPinnedPhotos = [];
-
-  const [galleryPhotos, setGalleryPhotos] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_gallery_photos');
-      return saved ? JSON.parse(saved) : defaultGalleryPhotos;
-    } catch {
-      return defaultGalleryPhotos;
-    }
-  });
-
-  const [pinnedGalleryPhotos, setPinnedGalleryPhotos] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_pinned_gallery');
-      return saved ? JSON.parse(saved) : defaultPinnedPhotos;
-    } catch {
-      return defaultPinnedPhotos;
-    }
-  });
+  const [galleryPhotos, setGalleryPhotos] = useState([]);
+  const [pinnedGalleryPhotos, setPinnedGalleryPhotos] = useState([]);
 
   const [galleryCategoryFilter, setGalleryCategoryFilter] = useState('all');
   const [gallerySearchQuery, setGallerySearchQuery] = useState('');
@@ -177,9 +158,12 @@ function AdminDashboardContent() {
   const [editingGalleryPhoto, setEditingGalleryPhoto] = useState(null);
 
   // Form State for Photo Upload
+  const [galleryConfig, setGalleryConfig] = useState({});
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [newPhotoCaption, setNewPhotoCaption] = useState('');
+  const [newPhotoDesc, setNewPhotoDesc] = useState('');
   const [newPhotoCategory, setNewPhotoCategory] = useState('Education');
+  const [newPhotoFeatured, setNewPhotoFeatured] = useState(false);
 
   // Form State for Impact Update
   const [newUpdateTitle, setNewUpdateTitle] = useState('');
@@ -188,31 +172,15 @@ function AdminDashboardContent() {
   // =========================================================================
   // GET INVOLVED (VOLUNTEERS) STATE
   // =========================================================================
-  const defaultParticipationCards = [];
-
   const defaultRegistrationSettings = {
     acceptApplications: true,
     autoSendWelcomeEmail: true,
     requireVerification: true,
   };
 
-  const [participationCards, setParticipationCards] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_participation_cards');
-      return saved ? JSON.parse(saved) : defaultParticipationCards;
-    } catch {
-      return defaultParticipationCards;
-    }
-  });
-
-  const [volunteerRegistrationSettings, setVolunteerRegistrationSettings] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_volunteer_reg_settings');
-      return saved ? JSON.parse(saved) : defaultRegistrationSettings;
-    } catch {
-      return defaultRegistrationSettings;
-    }
-  });
+  const [getInvolvedConfig, setGetInvolvedConfig] = useState({});
+  const [participationCards, setParticipationCards] = useState([]);
+  const [volunteerRegistrationSettings, setVolunteerRegistrationSettings] = useState(defaultRegistrationSettings);
 
   const [volunteerStatusFilter, setVolunteerStatusFilter] = useState('all');
   const [volunteerSearchQuery, setVolunteerSearchQuery] = useState('');
@@ -229,54 +197,31 @@ function AdminDashboardContent() {
     message: '',
   });
 
-  // Contact Us Manager State (Matches image_efb084.png)
-  const defaultPublicContactInfo = {
-    email: 'contact@zinmattfoundation.org',
-    phone: '+91 98200 12345 / +91 11 4050 67',
-    address: 'Plot 42, Institutional Area, Sector 18, Gurugram, Delhi NCR - 122015, India',
-    coordinates: '28.4817° N, 77.0815° E (Delhi NCR HQ)',
-    gpsLabel: 'Active GPS Pin on Public Map',
-  };
-
-  const defaultSocialChannels = {
-    instagram: { enabled: true, handle: '@zinmattfoundation' },
-    facebook: { enabled: true, handle: '/zinmattfoundation' },
-    linkedin: { enabled: true, handle: 'company/zinmatt-foundation' },
-    youtube: { enabled: true, handle: '@zinmattfoundation' },
-  };
-
+  // Contact Us Manager State (Populated live from MongoDB)
   const defaultSecurityAlerts = {
     spamProtection: true,
     emailAlerts: true,
     autoReply: true,
   };
 
-  const [publicContactInfo, setPublicContactInfo] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_public_contact_info');
-      return saved ? JSON.parse(saved) : defaultPublicContactInfo;
-    } catch {
-      return defaultPublicContactInfo;
-    }
+  const [contactConfig, setContactConfig] = useState({});
+
+  const [publicContactInfo, setPublicContactInfo] = useState({
+    email: '',
+    phone: '',
+    address: '',
+    coordinates: '',
+    gpsLabel: '',
   });
 
-  const [socialChannels, setSocialChannels] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_social_channels');
-      return saved ? JSON.parse(saved) : defaultSocialChannels;
-    } catch {
-      return defaultSocialChannels;
-    }
+  const [socialChannels, setSocialChannels] = useState({
+    instagram: { enabled: false, handle: '' },
+    facebook: { enabled: false, handle: '' },
+    linkedin: { enabled: false, handle: '' },
+    youtube: { enabled: false, handle: '' },
   });
 
-  const [securityAlerts, setSecurityAlerts] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_security_alerts');
-      return saved ? JSON.parse(saved) : defaultSecurityAlerts;
-    } catch {
-      return defaultSecurityAlerts;
-    }
-  });
+  const [securityAlerts, setSecurityAlerts] = useState(defaultSecurityAlerts);
 
   const [inquiryFilter, setInquiryFilter] = useState('all'); // 'all' | 'unread' | 'replied' | 'archived'
   const [inquirySearchQuery, setInquirySearchQuery] = useState('');
@@ -285,8 +230,8 @@ function AdminDashboardContent() {
   const [replyDraft, setReplyDraft] = useState('');
   const [isMapPinModalOpen, setIsMapPinModalOpen] = useState(false);
   const [mapPinForm, setMapPinForm] = useState({
-    coordinates: '28.4817° N, 77.0815° E (Delhi NCR HQ)',
-    landmark: 'Plot 42, Institutional Area, Sector 18, Gurugram, Delhi NCR - 122015, India',
+    coordinates: '',
+    landmark: '',
   });
 
   // 6. Data Fetching & Auth Verification
@@ -312,30 +257,37 @@ function AdminDashboardContent() {
         // 3. Fetch Live Volunteers
         api.get('/api/admin/volunteers')
           .then((res) => {
-            if (isMounted && res.volunteers && res.volunteers.length > 0) {
+            if (isMounted && Array.isArray(res.volunteers)) {
               const mappedVolunteers = res.volunteers.map((v) => ({
                 id: v._id,
                 _id: v._id,
-                name: v.fullName,
+                name: v.fullName || 'Volunteer',
                 email: v.email,
-                phone: v.phone,
-                initials: v.fullName
+                phone: v.mobile || v.phone || 'Not Provided',
+                city: v.city || '',
+                pinCode: v.pinCode || '',
+                availability: v.availability || '',
+                initials: (v.fullName || 'V')
                   .split(' ')
+                  .filter(Boolean)
                   .map((p) => p[0])
                   .join('')
                   .slice(0, 2)
                   .toUpperCase(),
-                initiative: v.preferredInitiative,
+                initiative: v.preferredCause || v.preferredInitiative || 'General Volunteer',
+                preferredCause: v.preferredCause || v.preferredInitiative || 'General Volunteer',
                 type: 'Volunteer',
-                status: v.status || 'Pending',
-                date: new Date(v.createdAt).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                }),
-                message: v.message || 'Grassroots volunteer application.',
+                status: v.status || 'pending',
+                createdAt: v.createdAt,
+                date: v.createdAt
+                  ? new Date(v.createdAt).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                    })
+                  : '—',
+                message: v.note || v.message || 'Grassroots volunteer application.',
               }));
 
-              // Merge with inquiries
               setRecords((prev) => {
                 const enquiriesOnly = prev.filter((r) => r.type === 'Enquiry');
                 return [...mappedVolunteers, ...enquiriesOnly];
@@ -344,29 +296,36 @@ function AdminDashboardContent() {
           })
           .catch(() => null);
 
-        // 4. Fetch Live Inquiries
-        api.get('/api/admin/inquiries')
+        // 4. Fetch Live Inquiries / Contact Messages
+        api.get('/api/admin/contact-messages')
+          .catch(() => api.get('/api/admin/inquiries'))
           .then((res) => {
-            if (isMounted && res.inquiries && res.inquiries.length > 0) {
-              const mappedInquiries = res.inquiries.map((inq) => ({
+            const list = res?.messages || res?.inquiries;
+            if (isMounted && Array.isArray(list)) {
+              const mappedInquiries = list.map((inq) => ({
                 id: inq._id,
                 _id: inq._id,
-                name: inq.fullName,
+                name: inq.fullName || 'Enquiry',
                 email: inq.email,
                 phone: inq.phone || 'Not Provided',
-                initials: inq.fullName
+                initials: (inq.fullName || 'E')
                   .split(' ')
+                  .filter(Boolean)
                   .map((p) => p[0])
                   .join('')
                   .slice(0, 2)
                   .toUpperCase(),
                 initiative: inq.topic || 'General Inquiry',
+                topic: inq.topic || 'General Inquiry',
                 type: 'Enquiry',
-                status: inq.status || 'Pending',
-                date: new Date(inq.createdAt).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                }),
+                status: inq.status || 'unread',
+                createdAt: inq.createdAt,
+                date: inq.createdAt
+                  ? new Date(inq.createdAt).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                    })
+                  : '—',
                 message: inq.message,
               }));
 
@@ -381,42 +340,59 @@ function AdminDashboardContent() {
         // 5. Fetch Live Donations
         api.get('/api/admin/donations')
           .then((res) => {
-            if (isMounted && res.donations && res.donations.length > 0) {
+            if (isMounted && Array.isArray(res.donations)) {
               setDonations(res.donations);
             }
           })
           .catch(() => null);
 
-        // 6. Fetch Live Gallery
-        api.get('/api/gallery')
+        // 6. Fetch Live Gallery & Gallery Config
+        api.get('/api/admin/gallery')
           .then((res) => {
-            if (isMounted && res.items && res.items.length > 0) {
+            if (isMounted && Array.isArray(res.items)) {
               const mappedPhotos = res.items.map((item) => ({
                 id: item._id,
                 _id: item._id,
                 url: item.imageUrl,
                 caption: item.title,
+                title: item.title,
+                description: item.description || '',
                 category: item.category || 'Field Mission',
+                isPinned: Boolean(item.isPinned),
+                views: item.views || 0,
+                createdAt: item.createdAt,
               }));
               setGalleryPhotos(mappedPhotos);
+              setPinnedGalleryPhotos(mappedPhotos.filter((p) => p.isPinned));
+            }
+          })
+          .catch(() => null);
+
+        api.get('/api/admin/gallery-config')
+          .then((res) => {
+            if (isMounted && res?.config) {
+              setGalleryConfig(res.config);
             }
           })
           .catch(() => null);
 
         // 7. Fetch Live Initiatives
-        api.get('/api/initiatives')
+        api.get('/api/admin/initiatives')
           .then((res) => {
-            if (isMounted && res.initiatives && res.initiatives.length > 0) {
+            if (isMounted && Array.isArray(res.initiatives)) {
               const mappedInits = res.initiatives.map((init) => ({
                 id: init._id,
                 _id: init._id,
                 title: init.title,
                 subtitle: init.subtitle,
                 tag: init.tag,
+                tags: Array.isArray(init.tags) && init.tags.length > 0 ? init.tags : init.tag ? [init.tag] : [],
                 beneficiaries: init.metricLabel,
                 targetPercent: init.targetPercent,
                 image: init.imageUrl,
-                description: init.subtitle,
+                description: init.description || init.subtitle,
+                visible: init.visible !== false,
+                status: init.status || (init.visible !== false ? 'Published' : 'Draft'),
               }));
               setInitiatives(mappedInits);
             }
@@ -428,58 +404,43 @@ function AdminDashboardContent() {
           .then((res) => {
             if (isMounted && res.config) {
               const c = res.config;
-              setHomeData((prev) => ({
-                ...defaultHomeConfig,
+              setHomeData({
+                ...emptyHomeConfig,
                 ...c,
-                hero: { ...defaultHomeConfig.hero, ...(c.hero || {}) },
-                aboutPreview: { ...defaultHomeConfig.aboutPreview, ...(c.aboutPreview || {}) },
+                hero: { ...emptyHomeConfig.hero, ...(c.hero || {}) },
+                aboutPreview: { ...emptyHomeConfig.aboutPreview, ...(c.aboutPreview || {}) },
                 initiativesShowcase: {
-                  ...defaultHomeConfig.initiativesShowcase,
+                  ...emptyHomeConfig.initiativesShowcase,
                   ...(c.initiativesShowcase || {}),
-                  cards: c.initiativesShowcase?.cards?.length
-                    ? c.initiativesShowcase.cards
-                    : defaultHomeConfig.initiativesShowcase.cards,
+                  cards: Array.isArray(c.initiativesShowcase?.cards) ? c.initiativesShowcase.cards : [],
+                  photoStrip: Array.isArray(c.initiativesShowcase?.photoStrip) ? c.initiativesShowcase.photoStrip : [],
                 },
                 coreValues: {
-                  ...defaultHomeConfig.coreValues,
+                  ...emptyHomeConfig.coreValues,
                   ...(c.coreValues || {}),
-                  cards: c.coreValues?.cards?.length
-                    ? c.coreValues.cards
-                    : defaultHomeConfig.coreValues.cards,
+                  cards: Array.isArray(c.coreValues?.cards) ? c.coreValues.cards : [],
                 },
                 getInvolvedSection: {
-                  ...defaultHomeConfig.getInvolvedSection,
+                  ...emptyHomeConfig.getInvolvedSection,
                   ...(c.getInvolvedSection || {}),
-                  cards: c.getInvolvedSection?.cards?.length
-                    ? c.getInvolvedSection.cards
-                    : defaultHomeConfig.getInvolvedSection.cards,
+                  cards: Array.isArray(c.getInvolvedSection?.cards) ? c.getInvolvedSection.cards : [],
                 },
-                trustStrip: { ...defaultHomeConfig.trustStrip, ...(c.trustStrip || {}) },
+                trustStrip: { ...emptyHomeConfig.trustStrip, ...(c.trustStrip || {}) },
                 storiesSection: {
-                  ...defaultHomeConfig.storiesSection,
+                  ...emptyHomeConfig.storiesSection,
                   ...(c.storiesSection || {}),
-                  cards: c.storiesSection?.cards?.length
-                    ? c.storiesSection.cards
-                    : defaultHomeConfig.storiesSection.cards,
+                  cards: Array.isArray(c.storiesSection?.cards) ? c.storiesSection.cards : [],
                 },
                 sectionOrder:
                   c.sectionOrder && Array.isArray(c.sectionOrder) && c.sectionOrder.length > 0
                     ? c.sectionOrder
-                    : defaultHomeConfig.sectionOrder,
-              }));
+                    : defaultSections,
+              });
+              if (c.updatedAt) {
+                setLastPublishedTime(new Date(c.updatedAt).toLocaleString('en-IN'));
+              }
               if (c.sectionOrder && Array.isArray(c.sectionOrder) && c.sectionOrder.length > 0) {
-                let order = [...c.sectionOrder];
-                if (!order.some((s) => s.id === 'trust_strip')) {
-                  const getInvolvedIdx = order.findIndex((s) => s.id === 'get_involved' || s.id === 'help');
-                  const trustSec = { id: 'trust_strip', number: 6, name: '6. Orange Gradient Trust Strip', label: '6. Orange Gradient Trust Strip', enabled: true, visible: true };
-                  if (getInvolvedIdx !== -1) {
-                    order.splice(getInvolvedIdx + 1, 0, trustSec);
-                  } else {
-                    order.push(trustSec);
-                  }
-                  order = order.map((s, idx) => ({ ...s, number: idx + 1 }));
-                }
-                setSectionVisibility(order);
+                setSectionVisibility(c.sectionOrder);
               }
             }
           })
@@ -490,59 +451,34 @@ function AdminDashboardContent() {
           .then((res) => {
             if (isMounted && res.config) {
               const c = res.config;
-              setAboutConfig((prev) => ({
-                ...defaultAboutConfig,
-                ...prev,
+              setAboutConfig({
+                ...emptyAboutConfig,
                 ...c,
-                hero: { ...defaultAboutConfig.hero, ...(prev.hero || {}), ...(c.hero || {}) },
-                philosophy: {
-                  ...defaultAboutConfig.philosophy,
-                  ...(prev.philosophy || {}),
-                  ...(c.philosophy || {}),
-                },
-                milestonesSection: {
-                  ...defaultAboutConfig.milestonesSection,
-                  ...(prev.milestonesSection || {}),
-                  ...(c.milestonesSection || {}),
-                },
-                actionPillarsSection: {
-                  ...defaultAboutConfig.actionPillarsSection,
-                  ...(prev.actionPillarsSection || {}),
-                  ...(c.actionPillarsSection || {}),
-                },
-                governance: {
-                  ...defaultAboutConfig.governance,
-                  ...(prev.governance || {}),
-                  ...(c.governance || {}),
-                },
-                teamSection: {
-                  ...defaultAboutConfig.teamSection,
-                  ...(prev.teamSection || {}),
-                  ...(c.teamSection || {}),
-                },
-                bottomCta: {
-                  ...defaultAboutConfig.bottomCta,
-                  ...(prev.bottomCta || {}),
-                  ...(c.bottomCta || {}),
-                },
-              }));
-              setAboutData((prev) => ({
-                ...prev,
-                smallAccentLabel: c.hero?.accentLabel || c.banner?.accentLabel || prev.smallAccentLabel,
-                pageHeadline: c.hero?.headline || c.banner?.headline || prev.pageHeadline,
-                foundationStory: c.hero?.subheadline || c.banner?.story || prev.foundationStory,
-                bannerImage: c.hero?.bannerImageUrl || c.banner?.imageUrl || prev.bannerImage,
-                visionText: c.vision?.description ?? prev.visionText,
-                missionText: c.mission?.description ?? prev.missionText,
-              }));
-              if (c.pillars && Array.isArray(c.pillars) && c.pillars.length > 0) {
-                setAboutPillars(c.pillars);
-              }
-              if (c.teamMembers && Array.isArray(c.teamMembers) && c.teamMembers.length > 0) {
-                setTeamMembers(c.teamMembers);
-              }
-              if (c.visibility && Array.isArray(c.visibility) && c.visibility.length > 0) {
+                hero: { ...emptyAboutConfig.hero, ...(c.hero || {}) },
+                vision: { ...emptyAboutConfig.vision, ...(c.vision || {}) },
+                mission: { ...emptyAboutConfig.mission, ...(c.mission || {}) },
+                philosophy: { ...emptyAboutConfig.philosophy, ...(c.philosophy || {}) },
+                milestonesSection: { ...emptyAboutConfig.milestonesSection, ...(c.milestonesSection || {}) },
+                actionPillarsSection: { ...emptyAboutConfig.actionPillarsSection, ...(c.actionPillarsSection || {}) },
+                governance: { ...emptyAboutConfig.governance, ...(c.governance || {}) },
+                teamSection: { ...emptyAboutConfig.teamSection, ...(c.teamSection || {}) },
+                bottomCta: { ...emptyAboutConfig.bottomCta, ...(c.bottomCta || {}) },
+              });
+              setAboutData({
+                smallAccentLabel: c.hero?.accentLabel || c.banner?.accentLabel || '',
+                pageHeadline: c.hero?.headline || c.banner?.headline || '',
+                foundationStory: c.hero?.subheadline || c.banner?.story || '',
+                bannerImage: c.hero?.bannerImageUrl || c.banner?.imageUrl || '',
+                visionText: c.vision?.description || '',
+                missionText: c.mission?.description || '',
+              });
+              setAboutPillars(Array.isArray(c.pillars) ? c.pillars : []);
+              setTeamMembers(Array.isArray(c.teamMembers) ? c.teamMembers : []);
+              if (Array.isArray(c.visibility) && c.visibility.length > 0) {
                 setAboutSectionVisibility(c.visibility);
+              }
+              if (c.updatedAt) {
+                setAboutLastPublishedTime(new Date(c.updatedAt).toLocaleString('en-IN'));
               }
             }
           })
@@ -553,12 +489,34 @@ function AdminDashboardContent() {
           .then((res) => {
             if (isMounted && res.config) {
               const c = res.config;
-              if (c.counters && Array.isArray(c.counters) && c.counters.length > 0) {
+              const resolvedCards =
+                c.missionAction?.cards !== undefined
+                  ? c.missionAction.cards
+                  : Array.isArray(c.actionCards)
+                  ? c.actionCards
+                  : [];
+              const resolvedQuotes =
+                c.voicesSection?.quotes !== undefined
+                  ? c.voicesSection.quotes
+                  : Array.isArray(c.quotes)
+                  ? c.quotes
+                  : [];
+
+              setImpactConfig({
+                ...c,
+                missionAction: {
+                  ...(c.missionAction || {}),
+                  cards: resolvedCards,
+                },
+                voicesSection: {
+                  ...(c.voicesSection || {}),
+                  quotes: resolvedQuotes,
+                },
+              });
+              if (Array.isArray(c.counters)) {
                 setImpactMetrics(c.counters);
               }
-              if (c.quotes && Array.isArray(c.quotes) && c.quotes.length > 0) {
-                setImpactQuotes(c.quotes);
-              }
+              setImpactQuotes(resolvedQuotes);
               if (c.reportingControls) {
                 setImpactReportingControls((prev) => ({ ...prev, ...c.reportingControls }));
               }
@@ -574,7 +532,8 @@ function AdminDashboardContent() {
           .then((res) => {
             if (isMounted && res.config) {
               const c = res.config;
-              if (c.participationCards && Array.isArray(c.participationCards) && c.participationCards.length > 0) {
+              setGetInvolvedConfig(c);
+              if (Array.isArray(c.participationCards)) {
                 setParticipationCards(c.participationCards);
               }
               if (c.settings) {
@@ -589,6 +548,7 @@ function AdminDashboardContent() {
           .then((res) => {
             if (isMounted && res.config) {
               const c = res.config;
+              setContactConfig(c);
               if (c.publicInfo) {
                 setPublicContactInfo((prev) => ({
                   ...prev,
@@ -596,16 +556,32 @@ function AdminDashboardContent() {
                   phone: c.publicInfo.phone ?? prev.phone,
                   address: c.publicInfo.address ?? prev.address,
                   coordinates: c.publicInfo.mapPin?.coordinates ?? prev.coordinates,
+                  gpsLabel: c.publicInfo.mapPin?.label ?? prev.gpsLabel,
                 }));
+                setMapPinForm({
+                  coordinates: c.publicInfo.mapPin?.coordinates || '',
+                  landmark: c.publicInfo.address || '',
+                });
               }
               if (c.channels) {
-                setSocialChannels((prev) => ({
-                  ...prev,
-                  instagram: c.channels.instagram?.handle ?? prev.instagram,
-                  facebook: c.channels.facebook?.handle ?? prev.facebook,
-                  linkedin: c.channels.linkedin?.handle ?? prev.linkedin,
-                  youtube: c.channels.youtube?.handle ?? prev.youtube,
-                }));
+                setSocialChannels({
+                  instagram: {
+                    enabled: Boolean(c.channels.instagram?.enabled),
+                    handle: c.channels.instagram?.handle || '',
+                  },
+                  facebook: {
+                    enabled: Boolean(c.channels.facebook?.enabled),
+                    handle: c.channels.facebook?.handle || '',
+                  },
+                  linkedin: {
+                    enabled: Boolean(c.channels.linkedin?.enabled),
+                    handle: c.channels.linkedin?.handle || '',
+                  },
+                  youtube: {
+                    enabled: Boolean(c.channels.youtube?.enabled),
+                    handle: c.channels.youtube?.handle || '',
+                  },
+                });
               }
               if (c.securityAlerts) {
                 setSecurityAlerts((prev) => ({ ...prev, ...c.securityAlerts }));
@@ -614,17 +590,12 @@ function AdminDashboardContent() {
           })
           .catch(() => null);
       } catch (err) {
-        // Fallback to local session check if offline
-        const stored = localStorage.getItem('zinmatt_admin_user');
-        if (stored) {
-          if (isMounted) {
-            setAdminUser(JSON.parse(stored));
-            setIsVerifying(false);
-          }
-        } else {
-          if (isMounted) {
-            navigate('/admin-login');
-          }
+        localStorage.removeItem('adminToken');
+        localStorage.removeItem('zinmatt_admin_token');
+        localStorage.removeItem('token');
+        localStorage.removeItem('zinmatt_admin_user');
+        if (isMounted) {
+          navigate('/admin-login', { replace: true });
         }
       }
     }
@@ -646,307 +617,77 @@ function AdminDashboardContent() {
   // =========================================================================
   // HOME PAGE MANAGER STATE & HANDLERS (Matches screenshots 1-5)
   // =========================================================================
-  const defaultHomeConfig = {
+  const emptyHomeConfig = {
     hero: {
-      accentTag: 'MAKING A DIFFERENCE TOGETHER',
-      headline: 'Building a Better Tomorrow, One Life at a Time.',
-      highlightText: 'One Life at a Time.',
-      description:
-        'Empowering children with education, supporting visually impaired youth, caring for elders, and building cleaner communities across India.',
-      primaryBtnLabel: 'Support Our Cause',
-      secondaryBtnLabel: 'Explore Our Mission',
-      heroImage:
-        'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-      supportersTitle: '+2,500 Supporters & Volunteers',
-      supportersSubtitle: 'Standing with our grassroots mission',
-      trustBadges: ['80G Tax Exempt', '100% Verified Field Programs', 'Transparent Allocation'],
+      accentTag: '',
+      headline: '',
+      highlightText: '',
+      description: '',
+      primaryBtnLabel: '',
+      secondaryBtnLabel: '',
+      heroImage: '',
+      supportersTitle: '',
+      supportersSubtitle: '',
+      trustBadges: [],
     },
-
     aboutPreview: {
-      accentTag: 'ABOUT ZINMATT FOUNDATION',
-      heading: 'Creating Opportunities. Spreading Hope.',
-      paragraph1:
-        'ZINMATT Foundation was born out of a relentless belief that sustainable change begins at the grassroots level. By working directly with underserved communities, we dismantle barriers to free education for out-of-school children, deliver specialized tactile learning tools and audio libraries for visually impaired youth, restore dignity to neglected elders through doorstep healthcare, and lead civic cleanliness drives for thriving neighborhoods.',
-      paragraph2:
-        'Every initiative is built on radical financial transparency, community empowerment, and direct field action ensuring measurable, lasting transformation for thousands of families across India.',
-      ctaLabel: 'Discover Our Story',
-      phoneLabel: 'Direct Inquiries',
-      phoneNumber: '+91 98200 12345',
-      operationsBadge: 'Direct Grassroots Field Operations • 12+ States',
-      archImages: [
-        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-        'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
-        'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
-      ],
+      accentTag: '',
+      heading: '',
+      paragraph1: '',
+      paragraph2: '',
+      ctaLabel: '',
+      phoneLabel: '',
+      phoneNumber: '',
+      operationsBadge: '',
+      archImages: [],
     },
-
     coreValues: {
-      sectionTag: 'OUR CORE VALUES',
-      heading: 'Guided by Compassion, Driven by Impact.',
-      subheading:
-        'Four fundamental pillars anchoring every field operation and volunteer commitment.',
-      cards: [
-        {
-          id: 'education',
-          title: 'Free Education for Children',
-          description:
-            'Every child deserves access to foundational education. We provide uniforms, school bags, tuition support, and digital tablets to break cycles of poverty.',
-          linkLabel: 'Learn commitment',
-          icon: 'GraduationCap',
-          link: '/initiatives',
-        },
-        {
-          id: 'visually_impaired',
-          title: 'Supporting Visually Impaired',
-          description:
-            'Visual impairment must never cap a child’s dreams. We distribute customized tactile kits, Braille readers, and audio materials for independent learning.',
-          linkLabel: 'Learn commitment',
-          icon: 'Eye',
-          link: '/initiatives',
-        },
-        {
-          id: 'elderly',
-          title: 'Elderly Care & Dignity',
-          description:
-            'Restoring dignity to neglected seniors through doorstep medical screenings, subsidized medications, healthy rations, and affectionate companionship.',
-          linkLabel: 'Learn commitment',
-          icon: 'HeartHandshake',
-          link: '/initiatives',
-        },
-        {
-          id: 'environment',
-          title: 'Environmental Cleanliness',
-          description:
-            'Clean public spaces create healthier futures. We mobilize citizen cleanups, community waste segregation, and tree plantations across neighborhoods.',
-          linkLabel: 'Learn commitment',
-          icon: 'Sparkles',
-          link: '/initiatives',
-        },
-      ],
+      sectionTag: '',
+      heading: '',
+      subheading: '',
+      cards: [],
     },
-
     initiativesShowcase: {
       pillTag: '',
-      heading: 'Our 4 Core Impact Programs',
-      subheading:
-        'Comprehensive interventions addressing critical grassroots challenges with measured progress.',
-      cards: [
-        {
-          id: 'init-1',
-          badge: 'Active Program',
-          title: 'Education Support',
-          bullets: [
-            'Learning material & textbook distribution',
-            'Remedial after-school tutoring hubs',
-            'Digital literacy & tablet classrooms',
-          ],
-          imageUrl:
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-        {
-          id: 'init-2',
-          badge: 'Specialized Care',
-          title: 'Inclusive Child Support',
-          bullets: [
-            'Tactile & Braille curriculum toolkits',
-            'Assistive audio device distribution',
-            'Specialized mobility & confidence mentoring',
-          ],
-          imageUrl:
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-        {
-          id: 'init-3',
-          badge: 'Compassion Drive',
-          title: 'Elderly Welfare',
-          bullets: [
-            'Monthly ration & dietary essentials',
-            'Routine geriatric health screenings',
-            'Doorstep emotional companionship visits',
-          ],
-          imageUrl:
-            'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-        {
-          id: 'init-4',
-          badge: 'Civic Action',
-          title: 'Clean Environment',
-          bullets: [
-            'Neighborhood waste clean-up drives',
-            'Waste segregation & recycling workshops',
-            'Urban indigenous sapling planting',
-          ],
-          imageUrl:
-            'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'Learn More',
-          link: '/initiatives',
-        },
-      ],
-      photoStrip: [
-        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-        'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-        'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
-        'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-        'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
-      ],
+      heading: '',
+      subheading: '',
+      cards: [],
+      photoStrip: [],
     },
-
     getInvolvedSection: {
       pillTag: '',
-      heading: 'Make a Difference Today',
-      subheading:
-        'Multiple transparent pathways to stand beside vulnerable lives.',
-      cards: [
-        {
-          id: 'help-1',
-          title: 'Volunteer With Us',
-          description:
-            'Lend your time, teaching skills, medical expertise, or event coordination on the ground.',
-          imageUrl:
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-          linkLabel: 'LEARN MORE',
-          icon: 'Users',
-          link: '/get-involved',
-        },
-        {
-          id: 'help-2',
-          title: 'Sponsor a Child',
-          description:
-            'Fund tuition, learning kits, school bags, and digital tablets to keep vulnerable children in school.',
-          imageUrl:
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'LEARN MORE',
-          icon: 'GraduationCap',
-          link: '/get-involved',
-        },
-        {
-          id: 'help-3',
-          title: 'Support Our Causes',
-          description:
-            'Sponsor monthly elder medicines, Braille kits for visually impaired youth, or clean environment drives.',
-          imageUrl:
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-          linkLabel: 'LEARN MORE',
-          icon: 'Heart',
-          link: '/get-involved',
-        },
-        {
-          id: 'help-4',
-          title: 'CSR & Partnerships',
-          description:
-            'Collaborate with us for compliant corporate CSR grants, employee giving drives, and community projects.',
-          imageUrl:
-            'https://images.unsplash.com/photo-1582213782179-e0d53f98f2ca?auto=format&fit=crop&w=800&q=80',
-          linkLabel: 'LEARN MORE',
-          icon: 'Award',
-          link: '/contact',
-        },
-        {
-          id: 'help-5',
-          title: 'Spread Awareness',
-          description:
-            'Amplify the voices of visually impaired children and isolated elders by sharing field stories.',
-          imageUrl:
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-          linkLabel: 'LEARN MORE',
-          icon: 'Share2',
-          link: '/contact',
-        },
-      ],
+      heading: '',
+      subheading: '',
+      cards: [],
     },
-
     trustStrip: {
-      headline: 'Every Contribution Can Change a Life Today.',
-      subheadline:
-        'Your generous donation directly funds free schooling and digital kits for underprivileged children, assistive Braille materials for visually impaired youth, nutritious daily meals and medical care for isolated elders, and cleaner green communities across India.',
-      buttonText: 'Start Donate',
-      trustStripHighlights: [
-        '80G Tax Exemption Available',
-        '100% Direct Grassroots Impact',
-        'Transparent Audited Reporting',
-      ],
+      headline: '',
+      subheadline: '',
+      buttonText: '',
+      trustStripHighlights: [],
     },
-
     storiesSection: {
-      pillTag: 'STORIES & COMMUNITY',
-      heading: 'Moments of Impact & Community',
-      subheading:
-        'Visual highlights from field classrooms, care visits, and volunteer cleanups.',
-      filterCategories: ['All', 'Education', 'Inclusive Learning', 'Elderly Care', 'Cleanliness'],
-      cards: [
-        {
-          id: 'story-1',
-          tag: 'Education Support',
-          category: 'Education',
-          title: 'First-Generation Med-Spur Readiness',
-          description:
-            'Empowering first-generation rural students with foundational literacy, digital tablets, and certified instructors.',
-          imageUrl:
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'View Story',
-        },
-        {
-          id: 'story-2',
-          tag: 'Specialized Aid',
-          category: 'Inclusive Learning',
-          title: 'Innovating Through Touch & Sound',
-          description:
-            'Specialized tactile learning and Braille reading kits introduced to visually impaired students across our Delhi centers.',
-          imageUrl:
-            'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'View Story',
-        },
-        {
-          id: 'story-3',
-          tag: 'Elderly Welfare',
-          category: 'Elderly Care',
-          title: 'Affectionate Friendship & Nutrition',
-          description:
-            'Weekly dietary baskets, routine health monitoring, and heartfelt companionship delivered to vulnerable senior citizens.',
-          imageUrl:
-            'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'View Story',
-        },
-        {
-          id: 'story-4',
-          tag: 'Environment Drive',
-          category: 'Cleanliness',
-          title: 'Riverbank Cleanliness Drive',
-          description:
-            'Mobilizing over 200 community volunteers to clean and protect local river ecosystems and plant native trees.',
-          imageUrl:
-            'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'View Story',
-        },
-        {
-          id: 'story-5',
-          tag: 'Digital Learning',
-          category: 'Education',
-          title: 'Milestone Classroom Graduation',
-          description:
-            'Celebrating foundational academic milestones and scholarship distributions for dedicated evening study students.',
-          imageUrl:
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: 'View Story',
-        },
-      ],
+      pillTag: '',
+      heading: '',
+      subheading: '',
+      filterCategories: ['All'],
+      cards: [],
     },
   };
 
-  const [homeData, setHomeData] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_home_page_config');
-      return saved ? { ...defaultHomeConfig, ...JSON.parse(saved) } : defaultHomeConfig;
-    } catch {
-      return defaultHomeConfig;
-    }
-  });
+  const emptyAboutConfig = {
+    hero: {},
+    vision: {},
+    mission: {},
+    philosophy: { cards: [] },
+    milestonesSection: { items: [] },
+    actionPillarsSection: { pillars: [] },
+    governance: { items: [] },
+    teamSection: { teamMembers: [] },
+    bottomCta: {},
+  };
+
+  const [homeData, setHomeData] = useState(emptyHomeConfig);
 
   const defaultSections = [
     { id: 'hero', number: 1, name: '1. Hero Banner', label: '1. Hero Banner', enabled: true, visible: true },
@@ -958,31 +699,10 @@ function AdminDashboardContent() {
     { id: 'stories', number: 7, name: '7. Moments of Impact & Community', label: '7. Moments of Impact & Community', enabled: true, visible: true },
   ];
 
-  const [sectionVisibility, setSectionVisibility] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_home_sections');
-      if (saved) {
-        let parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && !parsed.some((s) => s.id === 'trust_strip')) {
-          const getInvolvedIdx = parsed.findIndex((s) => s.id === 'get_involved' || s.id === 'help');
-          const trustSec = { id: 'trust_strip', number: 6, name: '6. Orange Gradient Trust Strip', label: '6. Orange Gradient Trust Strip', enabled: true, visible: true };
-          if (getInvolvedIdx !== -1) {
-            parsed.splice(getInvolvedIdx + 1, 0, trustSec);
-          } else {
-            parsed.push(trustSec);
-          }
-          parsed = parsed.map((s, idx) => ({ ...s, number: idx + 1 }));
-        }
-        return parsed;
-      }
-      return defaultSections;
-    } catch {
-      return defaultSections;
-    }
-  });
+  const [sectionVisibility, setSectionVisibility] = useState(defaultSections);
 
-  const [lastPublishedTime, setLastPublishedTime] = useState('Today, 11:45 AM');
-  const [autoSavedTime, setAutoSavedTime] = useState('Auto-saved 2 mins ago');
+  const [lastPublishedTime, setLastPublishedTime] = useState('Not published yet');
+  const [autoSavedTime, setAutoSavedTime] = useState('Synced with MongoDB');
 
   const handleHomeFieldChange = (section, field, value) => {
     setHomeData((prev) => ({
@@ -992,107 +712,90 @@ function AdminDashboardContent() {
         [field]: value,
       },
     }));
-    setAutoSavedTime('Auto-saved just now');
+    setAutoSavedTime('Unsaved changes');
   };
 
   const toggleSection = (id) => {
-    setSectionVisibility((prev) => {
-      const next = prev.map((s) =>
+    setSectionVisibility((prev) =>
+      prev.map((s) =>
         s.id === id ? { ...s, enabled: !s.enabled, visible: !s.visible } : s
-      );
-      try {
-        localStorage.setItem('zinmatt_home_sections', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-    setAutoSavedTime('Auto-saved just now');
-    showToast('Section visibility updated');
+      )
+    );
+    setAutoSavedTime('Unsaved changes');
+    showToast('Section visibility updated (Save & Publish to persist)');
   };
 
   const resetSectionsDefault = () => {
     setSectionVisibility(defaultSections);
-    try {
-      localStorage.setItem('zinmatt_home_sections', JSON.stringify(defaultSections));
-    } catch {}
-    showToast('Section order & visibility reset to default');
+    showToast('Section order & visibility reset (Save & Publish to persist)');
   };
 
-  const discardUnsavedChanges = () => {
-    setHomeData(defaultHomeConfig);
-    setSectionVisibility(defaultSections);
-    localStorage.removeItem('zinmatt_home_page_config');
-    localStorage.removeItem('zinmatt_home_sections');
-    showToast('Unsaved changes discarded successfully');
+  const discardUnsavedChanges = async () => {
+    try {
+      const res = await api.get('/api/admin/home-config');
+      if (res.config) {
+        setHomeData({ ...emptyHomeConfig, ...res.config });
+        if (Array.isArray(res.config.sectionOrder) && res.config.sectionOrder.length > 0) {
+          setSectionVisibility(res.config.sectionOrder);
+        }
+      }
+      showToast('Reverted to latest saved MongoDB configuration');
+    } catch {
+      setHomeData(emptyHomeConfig);
+      setSectionVisibility(defaultSections);
+      showToast('Failed to reload saved configuration');
+    }
   };
 
   const handleSaveAndPublishHome = async () => {
     try {
+      const cleanPhotoStrip = Array.isArray(homeData.initiativesShowcase?.photoStrip)
+        ? homeData.initiativesShowcase.photoStrip
+            .map((u) => (typeof u === 'string' ? u.trim() : ''))
+            .filter(Boolean)
+        : [];
       const payload = {
         ...homeData,
+        initiativesShowcase: {
+          ...(homeData.initiativesShowcase || {}),
+          photoStrip: cleanPhotoStrip,
+        },
         sectionOrder: sectionVisibility,
       };
-      localStorage.setItem('zinmatt_home_page_config', JSON.stringify(payload));
-      localStorage.setItem('zinmatt_home_sections', JSON.stringify(sectionVisibility));
-
       await api.put('/api/admin/home-config', payload);
+      setHomeData((prev) => ({
+        ...prev,
+        initiativesShowcase: {
+          ...(prev.initiativesShowcase || {}),
+          photoStrip: cleanPhotoStrip,
+        },
+      }));
 
       const now = new Date();
       const timeStr = `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
       setLastPublishedTime(timeStr);
-      setAutoSavedTime('Auto-saved just now');
-      showToast('Home Page configuration published live to production & saved to MongoDB!');
+      setAutoSavedTime('Saved to MongoDB');
+      showToast('Home Page configuration published live & saved to MongoDB!');
     } catch (e) {
-      console.warn('Home config save warning:', e);
-      const now = new Date();
-      const timeStr = `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-      setLastPublishedTime(timeStr);
-      setAutoSavedTime('Auto-saved just now');
-      showToast('Home Page configuration saved locally. MongoDB status: ' + (e.message || 'offline'));
+      console.error('Home config save error:', e);
+      showToast(`Failed to save Home Page to MongoDB: ${e.message || 'Server error'}`);
     }
   };
 
   // =========================================================================
-  // ABOUT US PAGE MANAGER STATE & HANDLERS (Matches image_e47527.png)
+  // ABOUT US PAGE MANAGER STATE & HANDLERS
   // =========================================================================
-  const [aboutConfig, setAboutConfig] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_about_page_config');
-      return saved ? { ...defaultAboutConfig, ...JSON.parse(saved) } : defaultAboutConfig;
-    } catch {
-      return defaultAboutConfig;
-    }
+  const [aboutConfig, setAboutConfig] = useState(emptyAboutConfig);
+  const [aboutData, setAboutData] = useState({
+    smallAccentLabel: '',
+    pageHeadline: '',
+    foundationStory: '',
+    bannerImage: '',
+    visionText: '',
+    missionText: '',
   });
-
-  const [aboutData, setAboutData] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_about_page_config');
-      return saved ? { ...defaultAboutConfig, ...JSON.parse(saved) } : defaultAboutConfig;
-    } catch {
-      return defaultAboutConfig;
-    }
-  });
-
-  const defaultPillars = [];
-
-  const [aboutPillars, setAboutPillars] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_about_pillars');
-      return saved ? JSON.parse(saved) : defaultPillars;
-    } catch {
-      return defaultPillars;
-    }
-  });
-
-  const defaultTeamMembers = [];
-
-  const [teamMembers, setTeamMembers] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_about_team');
-      return saved ? JSON.parse(saved) : defaultTeamMembers;
-    } catch {
-      return defaultTeamMembers;
-    }
-  });
+  const [aboutPillars, setAboutPillars] = useState([]);
+  const [teamMembers, setTeamMembers] = useState([]);
 
   const defaultAboutSections = [
     {
@@ -1115,17 +818,10 @@ function AdminDashboardContent() {
     },
   ];
 
-  const [aboutSectionVisibility, setAboutSectionVisibility] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_about_sections');
-      return saved ? JSON.parse(saved) : defaultAboutSections;
-    } catch {
-      return defaultAboutSections;
-    }
-  });
+  const [aboutSectionVisibility, setAboutSectionVisibility] = useState(defaultAboutSections);
 
-  const [aboutLastPublishedTime, setAboutLastPublishedTime] = useState('Today, 11:45 AM');
-  const [aboutAutoSavedTime, setAboutAutoSavedTime] = useState('Auto-saved 2 mins ago');
+  const [aboutLastPublishedTime, setAboutLastPublishedTime] = useState('Not published yet');
+  const [aboutAutoSavedTime, setAboutAutoSavedTime] = useState('Synced with MongoDB');
   const [editingPillar, setEditingPillar] = useState(null);
   const [editingTeamMember, setEditingTeamMember] = useState(null);
   const [isAddTeamModalOpen, setIsAddTeamModalOpen] = useState(false);
@@ -1133,19 +829,15 @@ function AdminDashboardContent() {
 
   const handleAboutFieldChange = (field, value) => {
     setAboutData((prev) => ({ ...prev, [field]: value }));
-    setAboutAutoSavedTime('Auto-saved just now');
+    setAboutAutoSavedTime('Unsaved changes');
   };
 
   const toggleAboutSection = (id) => {
-    setAboutSectionVisibility((prev) => {
-      const next = prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
-      try {
-        localStorage.setItem('zinmatt_about_sections', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-    setAboutAutoSavedTime('Auto-saved just now');
-    showToast('Section visibility updated');
+    setAboutSectionVisibility((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s))
+    );
+    setAboutAutoSavedTime('Unsaved changes');
+    showToast('Section visibility updated (Save & Publish to persist)');
   };
 
   const handleSaveAndPublishAbout = async () => {
@@ -1171,38 +863,35 @@ function AdminDashboardContent() {
         visibility: aboutSectionVisibility,
       };
 
-      localStorage.setItem('zinmatt_about_page_config', JSON.stringify(payload));
-      localStorage.setItem('zinmatt_about_pillars', JSON.stringify(payload.pillars));
-      localStorage.setItem('zinmatt_about_team', JSON.stringify(payload.teamMembers));
-      localStorage.setItem('zinmatt_about_sections', JSON.stringify(aboutSectionVisibility));
-
       await api.put('/api/admin/about-config', payload);
 
       const now = new Date();
       const timeStr = `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
       setAboutLastPublishedTime(timeStr);
-      setAboutAutoSavedTime('Auto-saved just now');
-      showToast('About Us Page configuration published live to production & saved to MongoDB!');
+      setAboutAutoSavedTime('Saved to MongoDB');
+      showToast('About Us Page configuration published live & saved to MongoDB!');
     } catch (e) {
-      console.warn('About config save warning:', e);
-      const now = new Date();
-      const timeStr = `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-      setAboutLastPublishedTime(timeStr);
-      setAboutAutoSavedTime('Auto-saved just now');
-      showToast('About Us saved locally. MongoDB status: ' + (e.message || 'offline'));
+      console.error('About config save error:', e);
+      showToast(`Failed to save About Us to MongoDB: ${e.message || 'Server error'}`);
     }
   };
 
-  const discardAboutUnsavedChanges = () => {
-    setAboutData(defaultAboutConfig);
-    setAboutPillars(defaultPillars);
-    setTeamMembers(defaultTeamMembers);
-    setAboutSectionVisibility(defaultAboutSections);
-    localStorage.removeItem('zinmatt_about_page_config');
-    localStorage.removeItem('zinmatt_about_pillars');
-    localStorage.removeItem('zinmatt_about_team');
-    localStorage.removeItem('zinmatt_about_sections');
-    showToast('About Us unsaved changes discarded successfully');
+  const discardAboutUnsavedChanges = async () => {
+    try {
+      const res = await api.get('/api/admin/about-config');
+      if (res.config) {
+        const c = res.config;
+        setAboutConfig({ ...emptyAboutConfig, ...c });
+        setAboutPillars(Array.isArray(c.pillars) ? c.pillars : []);
+        setTeamMembers(Array.isArray(c.teamMembers) ? c.teamMembers : []);
+        if (Array.isArray(c.visibility) && c.visibility.length > 0) {
+          setAboutSectionVisibility(c.visibility);
+        }
+      }
+      showToast('Reverted About Us to latest MongoDB configuration');
+    } catch {
+      showToast('Failed to reload About Us configuration');
+    }
   };
 
   const handleSavePillar = (e) => {
@@ -1284,53 +973,129 @@ function AdminDashboardContent() {
     try {
       await api.post('/api/admin/logout').catch(() => null);
     } finally {
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('zinmatt_admin_token');
+      localStorage.removeItem('token');
       localStorage.removeItem('zinmatt_admin_user');
-      navigate('/admin-login');
+      navigate('/admin-login', { replace: true });
+    }
+  };
+
+  const refreshStats = async () => {
+    try {
+      const res = await api.get('/api/admin/stats');
+      if (res?.stats) setStats(res.stats);
+    } catch {
+      // Ignore transient stats refresh errors
     }
   };
 
   // Toggle record status (Pending <-> Approved / Replied) with real API sync
   const toggleRecordStatus = async (item) => {
     const isVolunteer = item.type === 'Volunteer';
-    const nextStatus = item.status === 'Approved' ? 'Pending' : 'Approved';
+    const isApproved = (item.status || '').toLowerCase() === 'approved';
+    const nextStatus = isApproved ? 'Pending' : 'Approved';
+    const targetId = item._id || item.id;
 
-    // 1. Optimistic UI update
-    setRecords((prev) =>
-      prev.map((rec) => (rec.id === item.id ? { ...rec, status: nextStatus } : rec))
-    );
-
-    showToast(`Status updated to ${nextStatus} for ${item.name}`);
-
-    // 2. Sync with Backend if it's a real MongoDB record ID
     try {
-      if (item._id) {
+      if (targetId) {
         if (isVolunteer) {
-          await api.patch(`/api/admin/volunteers/${item._id}`, { status: nextStatus });
+          await api.patch(`/api/admin/volunteers/${targetId}`, { status: nextStatus });
         } else {
-          await api.patch(`/api/admin/inquiries/${item._id}`, { status: nextStatus });
+          await api.patch(`/api/admin/inquiries/${targetId}`, { status: nextStatus });
         }
       }
+      setRecords((prev) =>
+        prev.map((rec) => ((rec._id || rec.id) === targetId ? { ...rec, status: nextStatus } : rec))
+      );
+      refreshStats();
+      showToast(`Status updated to ${nextStatus} for ${item.name}`);
     } catch (err) {
-      console.warn('[Sync Warning]', err.message);
+      showToast(`Failed to update status: ${err.message || 'Server error'}`);
     }
   };
 
-  // Toggle Donation status (pending <-> verified)
-  const toggleDonationStatus = async (donation) => {
-    const nextStatus = donation.status === 'verified' ? 'pending' : 'verified';
-
-    setDonations((prev) =>
-      prev.map((d) => (d._id === donation._id ? { ...d, status: nextStatus } : d))
-    );
-
-    showToast(`Donation ${donation.referenceId} marked as ${nextStatus.toUpperCase()}`);
-
+  // Explicit Volunteer status update (Approve / Reject / Pending)
+  const updateVolunteerStatus = async (item, nextStatus) => {
+    const targetId = item._id || item.id;
     try {
-      if (donation._id && !donation._id.startsWith('don-')) {
+      if (targetId) {
+        await api.patch(`/api/admin/volunteers/${targetId}`, { status: nextStatus });
+      }
+      setRecords((prev) =>
+        prev.map((rec) => ((rec._id || rec.id) === targetId ? { ...rec, status: nextStatus } : rec))
+      );
+      refreshStats();
+      showToast(`Volunteer "${item.name}" marked as ${nextStatus}`);
+    } catch (err) {
+      showToast(`Failed to update volunteer status: ${err.message || 'Server error'}`);
+    }
+  };
+
+  // Delete Volunteer
+  const handleDeleteVolunteer = (item) => {
+    const targetId = item._id || item.id;
+    confirmDelete({
+      title: 'Delete Volunteer Application',
+      itemName: item.name || 'this volunteer',
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: async () => {
+        try {
+          if (targetId) {
+            await api.delete(`/api/admin/volunteers/${targetId}`);
+          }
+          setRecords((prev) => prev.filter((rec) => (rec._id || rec.id) !== targetId));
+          refreshStats();
+          showToast(`Deleted volunteer "${item.name}" from MongoDB`);
+        } catch (err) {
+          showToast(`Failed to delete volunteer: ${err.message || 'Server error'}`);
+        }
+      },
+    });
+  };
+
+  // Delete Inquiry
+  const handleDeleteInquiry = (item) => {
+    const targetId = item._id || item.id;
+    confirmDelete({
+      title: 'Delete Enquiry',
+      itemName: item.name || 'this enquiry',
+      confirmText: 'Yes, Delete',
+      cancelText: 'No, Cancel',
+      onConfirm: async () => {
+        try {
+          if (targetId) {
+            await api.delete(`/api/admin/contact-messages/${targetId}`);
+          }
+          setRecords((prev) => prev.filter((rec) => (rec._id || rec.id) !== targetId));
+          if (selectedInquiry && (selectedInquiry._id || selectedInquiry.id) === targetId) {
+            setSelectedInquiry(null);
+          }
+          refreshStats();
+          showToast(`Deleted enquiry from "${item.name}"`);
+        } catch (err) {
+          showToast(`Failed to delete enquiry: ${err.message || 'Server error'}`);
+        }
+      },
+    });
+  };
+
+  // Toggle Donation status (pending <-> paid)
+  const toggleDonationStatus = async (donation) => {
+    const isPaid = donation.status === 'paid' || donation.status === 'verified';
+    const nextStatus = isPaid ? 'pending' : 'paid';
+    try {
+      if (donation._id) {
         await api.patch(`/api/admin/donations/${donation._id}`, { status: nextStatus });
       }
+      setDonations((prev) =>
+        prev.map((d) => (d._id === donation._id ? { ...d, status: nextStatus } : d))
+      );
+      refreshStats();
+      showToast(`Donation ${donation.razorpayPaymentId || donation.referenceId || ''} marked as ${nextStatus.toUpperCase()}`);
     } catch (err) {
-      console.warn('[Donation Status Sync Warning]', err.message);
+      showToast(`Failed to update donation: ${err.message || 'Server error'}`);
     }
   };
 
@@ -1342,14 +1107,13 @@ function AdminDashboardContent() {
       confirmText: 'Yes, Delete',
       cancelText: 'No, Cancel',
       onConfirm: async () => {
-        setDonations((prev) => prev.filter((d) => d._id !== id));
-        showToast('Donation record deleted.');
         try {
-          if (!id.startsWith('don-')) {
-            await api.delete(`/api/admin/donations/${id}`);
-          }
+          await api.delete(`/api/admin/donations/${id}`);
+          setDonations((prev) => prev.filter((d) => d._id !== id));
+          refreshStats();
+          showToast('Donation record deleted from MongoDB.');
         } catch (err) {
-          console.warn('[Donation Delete Warning]', err.message);
+          showToast(`Failed to delete donation: ${err.message || 'Server error'}`);
         }
       },
     });
@@ -1362,45 +1126,54 @@ function AdminDashboardContent() {
 
     const targetId = editingInitiative._id || editingInitiative.id;
 
-    setInitiatives((prev) =>
-      prev.map((init) => ((init._id || init.id) === targetId ? editingInitiative : init))
-    );
-
-    showToast(`Updated "${editingInitiative.title}" successfully!`);
-
     try {
-      if (targetId && !targetId.startsWith('init-')) {
-        await api.put(`/api/admin/initiatives/${targetId}`, {
-          title: editingInitiative.title,
-          subtitle: editingInitiative.subtitle,
-          metricLabel: editingInitiative.beneficiaries,
-          targetPercent: Number(editingInitiative.targetPercent),
-          imageUrl: editingInitiative.image,
-          tag: editingInitiative.tag,
-        });
-      }
-    } catch (err) {
-      console.warn('[Initiative Save Warning]', err.message);
-    }
+      await api.put(`/api/admin/initiatives/${targetId}`, {
+        title: editingInitiative.title,
+        subtitle: editingInitiative.subtitle,
+        description: editingInitiative.description || editingInitiative.subtitle,
+        metricLabel: editingInitiative.beneficiaries,
+        targetPercent: Number(editingInitiative.targetPercent),
+        imageUrl: editingInitiative.image,
+        tag: editingInitiative.tag,
+        tags: editingInitiative.tags,
+        visible: editingInitiative.visible !== false,
+      });
 
-    setEditingInitiative(null);
+      setInitiatives((prev) =>
+        prev.map((init) => ((init._id || init.id) === targetId ? editingInitiative : init))
+      );
+      setEditingInitiative(null);
+      refreshStats();
+      showToast(`Updated "${editingInitiative.title}" & saved to MongoDB!`);
+    } catch (err) {
+      showToast(`Failed to update initiative: ${err.message || 'Server error'}`);
+    }
   };
 
-  const toggleInitiativeVisibility = (id) => {
-    setInitiatives((prev) => {
-      const updated = prev.map((item) => {
-        if (item.id === id || item._id === id) {
-          const nextVisible = item.visible === false ? true : false;
-          showToast(`"${item.title}" is now ${nextVisible ? 'Live on public website' : 'Draft'}`);
-          return { ...item, visible: nextVisible };
-        }
-        return item;
+  const toggleInitiativeVisibility = async (id) => {
+    const target = initiatives.find((item) => item.id === id || item._id === id);
+    if (!target) return;
+    const targetId = target._id || target.id;
+    const nextVisible = target.visible === false ? true : false;
+    const nextStatus = nextVisible ? 'Published' : 'Draft';
+
+    try {
+      await api.put(`/api/admin/initiatives/${targetId}`, {
+        visible: nextVisible,
+        status: nextStatus,
       });
-      try {
-        localStorage.setItem('zinmatt_initiatives_data', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+      setInitiatives((prev) =>
+        prev.map((item) =>
+          (item._id || item.id) === targetId
+            ? { ...item, visible: nextVisible, status: nextStatus }
+            : item
+        )
+      );
+      refreshStats();
+      showToast(`"${target.title}" is now ${nextVisible ? 'Live on public website' : 'Draft'}`);
+    } catch (err) {
+      showToast(`Failed to update visibility: ${err.message || 'Server error'}`);
+    }
   };
 
   const handleReorderInitiatives = () => {
@@ -1411,56 +1184,81 @@ function AdminDashboardContent() {
     });
   };
 
-  const handleSaveInitiativeOrder = () => {
+  const handleSaveInitiativeOrder = async () => {
     try {
-      localStorage.setItem('zinmatt_initiatives_data', JSON.stringify(initiatives));
-    } catch {}
-    showToast('All 4 Core Initiatives are synced with the public website!');
+      await Promise.all(
+        initiatives.map((init, idx) =>
+          api.put(`/api/admin/initiatives/${init._id || init.id}`, {
+            sortOrder: idx,
+          })
+        )
+      );
+      showToast('Initiatives synced with MongoDB!');
+    } catch (err) {
+      showToast(`Failed to sync initiatives: ${err.message || 'Server error'}`);
+    }
   };
 
-  const handleAddInitiative = (e) => {
+  const handleAddInitiative = async (e) => {
     e.preventDefault();
-    if (!newInitiativeForm.title) {
+    if (!newInitiativeForm.title.trim()) {
       showToast('Please enter an initiative title');
       return;
     }
     const tagsArray = newInitiativeForm.tags
-      ? (typeof newInitiativeForm.tags === 'string'
-          ? newInitiativeForm.tags.split(',').map((t) => t.trim()).filter(Boolean)
-          : newInitiativeForm.tags)
-      : ['Grassroots Mission'];
+      ? typeof newInitiativeForm.tags === 'string'
+        ? newInitiativeForm.tags.split(',').map((t) => t.trim()).filter(Boolean)
+        : newInitiativeForm.tags
+      : [];
 
-    const newInit = {
-      id: `init-${Date.now()}`,
-      title: newInitiativeForm.title,
-      subtitle: newInitiativeForm.subtitle || 'Community Action',
-      tag: tagsArray[0] || 'Community',
-      beneficiaries: newInitiativeForm.beneficiaries || '500+ Beneficiaries',
-      targetPercent: Number(newInitiativeForm.targetPercent) || 80,
-      image:
-        newInitiativeForm.image ||
-        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-      description:
-        newInitiativeForm.description ||
-        'Dedicated grassroots foundation initiative delivering measurable human impact.',
-      tags: tagsArray,
-      visible: newInitiativeForm.visible !== false,
-      icon: 'Heart',
-    };
+    try {
+      const res = await api.post('/api/admin/initiatives', {
+        title: newInitiativeForm.title.trim(),
+        subtitle: newInitiativeForm.subtitle.trim() || 'Community Action',
+        description: newInitiativeForm.description.trim() || newInitiativeForm.subtitle.trim(),
+        tag: tagsArray[0] || 'Community',
+        tags: tagsArray,
+        metricLabel: newInitiativeForm.beneficiaries.trim() || '500+ Beneficiaries',
+        targetPercent: Number(newInitiativeForm.targetPercent) || 80,
+        imageUrl: newInitiativeForm.image.trim(),
+        visible: newInitiativeForm.visible !== false,
+      });
 
-    setInitiatives((prev) => [newInit, ...prev]);
-    setIsAddInitiativeModalOpen(false);
-    setNewInitiativeForm({
-      title: '',
-      subtitle: '',
-      description: '',
-      tags: '',
-      beneficiaries: '',
-      targetPercent: 80,
-      image: '',
-      visible: true,
-    });
-    showToast(`New cause "${newInit.title}" added successfully!`);
+      const saved = res?.initiative;
+      if (saved) {
+        const mapped = {
+          id: saved._id,
+          _id: saved._id,
+          title: saved.title,
+          subtitle: saved.subtitle,
+          tag: saved.tag,
+          tags: saved.tags || tagsArray,
+          beneficiaries: saved.metricLabel,
+          targetPercent: saved.targetPercent,
+          image: saved.imageUrl,
+          description: saved.description || saved.subtitle,
+          visible: saved.visible !== false,
+          status: saved.status || (saved.visible !== false ? 'Published' : 'Draft'),
+        };
+        setInitiatives((prev) => [mapped, ...prev]);
+      }
+
+      setIsAddInitiativeModalOpen(false);
+      setNewInitiativeForm({
+        title: '',
+        subtitle: '',
+        description: '',
+        tags: '',
+        beneficiaries: '',
+        targetPercent: 80,
+        image: '',
+        visible: true,
+      });
+      refreshStats();
+      showToast(`New cause "${newInitiativeForm.title}" saved to MongoDB!`);
+    } catch (err) {
+      showToast(`Failed to add initiative: ${err.message || 'Server error'}`);
+    }
   };
 
   // Handle new photo upload with backend persistence
@@ -1468,137 +1266,194 @@ function AdminDashboardContent() {
     e.preventDefault();
     if (!newPhotoUrl.trim()) return;
 
-    const tempId = `g-${Date.now()}`;
-    const newEntry = {
-      id: tempId,
-      url: newPhotoUrl.trim(),
-      caption: newPhotoCaption.trim() || 'Field Activity Update',
-      title: newPhotoCaption.trim() || 'Field Activity Update',
-      category: newPhotoCategory,
-      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      size: '2.4 MB',
-      views: 1,
-      badge: 'Standard',
-      isPinned: false,
-    };
-
-    setGalleryPhotos((prev) => [newEntry, ...prev]);
-    setIsUploadModalOpen(false);
-    showToast('New field photo published to gallery!');
-
     try {
       const res = await api.post('/api/admin/gallery', {
         title: newPhotoCaption.trim() || 'Field Activity Update',
+        description: newPhotoDesc.trim(),
         category: newPhotoCategory,
         imageUrl: newPhotoUrl.trim(),
+        isPinned: Boolean(newPhotoFeatured),
         location: 'Field Center',
       });
-      if (res && res.item) {
-        setGalleryPhotos((prev) =>
-          prev.map((p) =>
-            p.id === tempId ? { ...p, id: res.item._id, _id: res.item._id } : p
-          )
-        );
-      }
-    } catch (err) {
-      console.warn('[Photo Upload Warning]', err.message);
-    }
 
-    setNewPhotoUrl('');
-    setNewPhotoCaption('');
+      const item = res?.item;
+      if (item) {
+        const newEntry = {
+          id: item._id,
+          _id: item._id,
+          url: item.imageUrl,
+          caption: item.title,
+          title: item.title,
+          description: item.description || '',
+          category: item.category || 'Field Mission',
+          isPinned: Boolean(item.isPinned),
+          views: item.views || 0,
+          createdAt: item.createdAt,
+        };
+        setGalleryPhotos((prev) => [newEntry, ...prev]);
+        if (newEntry.isPinned) {
+          setPinnedGalleryPhotos((prev) => [newEntry, ...prev]);
+        }
+      }
+
+      setIsUploadModalOpen(false);
+      setNewPhotoUrl('');
+      setNewPhotoCaption('');
+      setNewPhotoDesc('');
+      setNewPhotoFeatured(false);
+      refreshStats();
+      showToast('New field photo published & saved to MongoDB!');
+    } catch (err) {
+      showToast(`Failed to upload photo: ${err.message || 'Server error'}`);
+    }
+  };
+
+  const handleSaveAndPublishGallery = async () => {
+    try {
+      const cleanCategories = Array.isArray(galleryConfig?.categories)
+        ? galleryConfig.categories.map((c) => String(c || '').trim()).filter(Boolean)
+        : [];
+      const payload = {
+        hero: galleryConfig?.hero || {},
+        categories: cleanCategories,
+        snapshotsSection: galleryConfig?.snapshotsSection || {},
+        bottomCta: galleryConfig?.bottomCta || {},
+      };
+      const res = await api.put('/api/admin/gallery-config', payload);
+      if (res?.config) setGalleryConfig(res.config);
+      showToast('Gallery CMS configuration published live & saved to MongoDB!');
+    } catch (e) {
+      showToast(`Failed to save Gallery configuration: ${e.message || 'Server error'}`);
+    }
   };
 
   // Handle photo deletion
   const handleDeletePhoto = async (photo) => {
     const photoName = photo.caption || photo.title || 'this photo';
+    const targetId = photo._id || photo.id;
     confirmDelete({
       title: 'Delete Gallery Photo',
       itemName: photoName,
       confirmText: 'Yes, Delete',
       cancelText: 'No, Cancel',
       onConfirm: async () => {
-        setGalleryPhotos((prev) => prev.filter((p) => p.id !== photo.id));
-        setPinnedGalleryPhotos((prev) => prev.filter((p) => p.id !== photo.id && p.title !== (photo.caption || photo.title)));
-        showToast('Photo removed from gallery');
-
         try {
-          const targetId = photo._id || photo.id;
-          if (targetId && !targetId.startsWith('g-')) {
+          if (targetId) {
             await api.delete(`/api/admin/gallery/${targetId}`);
           }
+          setGalleryPhotos((prev) => prev.filter((p) => (p._id || p.id) !== targetId));
+          setPinnedGalleryPhotos((prev) => prev.filter((p) => (p._id || p.id) !== targetId));
+          refreshStats();
+          showToast('Photo deleted from MongoDB gallery');
         } catch (err) {
-          console.warn('[Photo Delete Warning]', err.message);
+          showToast(`Failed to delete photo: ${err.message || 'Server error'}`);
         }
       },
     });
   };
 
-  const togglePinPhoto = (id) => {
-    setGalleryPhotos((prev) =>
-      prev.map((p) => {
-        if (p.id === id) {
-          const nextPinned = !p.isPinned;
-          showToast(`Photo "${p.caption || p.title}" ${nextPinned ? 'pinned to highlights' : 'unpinned'}`);
-          if (nextPinned) {
-            setPinnedGalleryPhotos((prevPins) => [
-              {
-                id: `pin-${p.id}`,
-                title: p.caption || p.title,
-                category: p.category,
-                thumbnail: p.url,
-              },
-              ...prevPins,
-            ]);
-          } else {
-            setPinnedGalleryPhotos((prevPins) =>
-              prevPins.filter((pin) => pin.title !== (p.caption || p.title) && pin.id !== `pin-${p.id}`)
-            );
-          }
-          return {
-            ...p,
-            isPinned: nextPinned,
-            badge: nextPinned ? 'Hero Pinned' : 'Standard',
-          };
-        }
-        return p;
-      })
-    );
+  const togglePinPhoto = async (id) => {
+    const target = galleryPhotos.find((p) => p.id === id || p._id === id);
+    if (!target) return;
+    const targetId = target._id || target.id;
+    const nextPinned = !target.isPinned;
+
+    try {
+      await api.put(`/api/admin/gallery/${targetId}`, { isPinned: nextPinned });
+      setGalleryPhotos((prev) =>
+        prev.map((p) =>
+          (p._id || p.id) === targetId
+            ? { ...p, isPinned: nextPinned, badge: nextPinned ? 'Hero Pinned' : 'Standard' }
+            : p
+        )
+      );
+      if (nextPinned) {
+        setPinnedGalleryPhotos((prevPins) => [
+          { ...target, isPinned: true },
+          ...prevPins.filter((pin) => (pin._id || pin.id) !== targetId),
+        ]);
+      } else {
+        setPinnedGalleryPhotos((prevPins) =>
+          prevPins.filter((pin) => (pin._id || pin.id) !== targetId)
+        );
+      }
+      showToast(`Photo "${target.caption || target.title}" ${nextPinned ? 'pinned' : 'unpinned'}`);
+    } catch (err) {
+      showToast(`Failed to update pin status: ${err.message || 'Server error'}`);
+    }
   };
 
-  const handleUnpinPhoto = (pinId) => {
-    setPinnedGalleryPhotos((prev) => prev.filter((p) => p.id !== pinId));
-    showToast('Slot removed from public pinned highlights');
+  const handleUnpinPhoto = async (pinId) => {
+    try {
+      await api.put(`/api/admin/gallery/${pinId}`, { isPinned: false });
+      setPinnedGalleryPhotos((prev) => prev.filter((p) => (p._id || p.id) !== pinId));
+      setGalleryPhotos((prev) =>
+        prev.map((p) =>
+          (p._id || p.id) === pinId ? { ...p, isPinned: false, badge: 'Standard' } : p
+        )
+      );
+      showToast('Photo unpinned from highlights');
+    } catch (err) {
+      showToast(`Failed to unpin photo: ${err.message || 'Server error'}`);
+    }
   };
 
   const handlePinAnotherPhoto = () => {
     const unpinned = galleryPhotos.find((p) => !p.isPinned);
     if (unpinned) {
-      togglePinPhoto(unpinned.id);
+      togglePinPhoto(unpinned._id || unpinned.id);
     } else {
       showToast('All available gallery photos are currently pinned!');
     }
   };
 
   const handleBatchSelectAll = () => {
-    showToast(`Batch selected ${filteredGalleryPhotos.length} photos for action`);
+    showToast(`Selected ${filteredGalleryPhotos.length} photos`);
   };
 
-  const handleDiscardGalleryChanges = () => {
-    setGalleryPhotos(defaultGalleryPhotos);
-    setPinnedGalleryPhotos(defaultPinnedPhotos);
-    localStorage.removeItem('zinmatt_gallery_photos');
-    localStorage.removeItem('zinmatt_pinned_gallery');
-    showToast('Gallery library reset to default verified showcase');
+  const handleDiscardGalleryChanges = async () => {
+    try {
+      const res = await api.get('/api/admin/gallery');
+      if (Array.isArray(res?.items)) {
+        const mappedPhotos = res.items.map((item) => ({
+          id: item._id,
+          _id: item._id,
+          url: item.imageUrl,
+          caption: item.title,
+          category: item.category || 'Field Mission',
+          isPinned: Boolean(item.isPinned),
+          views: item.views || 0,
+          createdAt: item.createdAt,
+        }));
+        setGalleryPhotos(mappedPhotos);
+        setPinnedGalleryPhotos(mappedPhotos.filter((p) => p.isPinned));
+      }
+      showToast('Gallery reloaded from MongoDB');
+    } catch (err) {
+      showToast(`Failed to reload gallery: ${err.message || 'Server error'}`);
+    }
   };
 
-  const handleSaveEditedPhoto = (e) => {
+  const handleSaveEditedPhoto = async (e) => {
     e.preventDefault();
     if (!editingGalleryPhoto) return;
-    setGalleryPhotos((prev) =>
-      prev.map((p) => (p.id === editingGalleryPhoto.id ? editingGalleryPhoto : p))
-    );
-    setEditingGalleryPhoto(null);
-    showToast(`Updated "${editingGalleryPhoto.caption || editingGalleryPhoto.title}"`);
+    const targetId = editingGalleryPhoto._id || editingGalleryPhoto.id;
+    try {
+      await api.put(`/api/admin/gallery/${targetId}`, {
+        title: editingGalleryPhoto.caption || editingGalleryPhoto.title,
+        description: editingGalleryPhoto.description || '',
+        category: editingGalleryPhoto.category,
+        imageUrl: editingGalleryPhoto.url,
+        isPinned: Boolean(editingGalleryPhoto.isPinned),
+      });
+      setGalleryPhotos((prev) =>
+        prev.map((p) => ((p._id || p.id) === targetId ? editingGalleryPhoto : p))
+      );
+      setEditingGalleryPhoto(null);
+      showToast(`Updated "${editingGalleryPhoto.caption || editingGalleryPhoto.title}" in MongoDB`);
+    } catch (err) {
+      showToast(`Failed to update photo: ${err.message || 'Server error'}`);
+    }
   };
 
   const handleDropFile = (e) => {
@@ -1629,107 +1484,17 @@ function AdminDashboardContent() {
   // =========================================================================
   // OUR IMPACT MANAGER STATE & HANDLERS
   // =========================================================================
-  const defaultImpactMetrics = [
-    {
-      id: 'metric-1',
-      title: 'Children Supported',
-      icon: 'GraduationCap',
-      value: '1,420+ Children',
-      subtitle: 'Education & Learning Access',
-      goal: '1,960 by Q4',
-      progress: 72.5,
-      enabled: true,
-    },
-    {
-      id: 'metric-2',
-      title: 'Educational Resources',
-      icon: 'BookOpen',
-      value: '3,850+ Kits & Books',
-      subtitle: 'Books, Kits & Inclusive Aids',
-      goal: '4,000 by Q4',
-      progress: 96.2,
-      enabled: true,
-    },
-    {
-      id: 'metric-3',
-      title: 'Elderly People Reached',
-      icon: 'Heart',
-      value: '620+ Seniors',
-      subtitle: 'Care & Companionship Drives',
-      goal: '700 by Q4',
-      progress: 88.5,
-      enabled: true,
-    },
-    {
-      id: 'metric-4',
-      title: 'Cleanliness Drives',
-      icon: 'Sparkles',
-      value: '34+ Civic Drives',
-      subtitle: 'Community & Green Campaigns',
-      goal: '40 by Q4',
-      progress: 85.0,
-      enabled: true,
-    },
-  ];
-
-  const defaultImpactQuotes = [
-    {
-      id: 'quote-1',
-      name: 'Sunita Sharma',
-      role: 'Community Volunteer',
-      quote: "Seeing the spark in children's eyes when they receive their own books is indescribable.",
-      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      id: 'quote-2',
-      name: 'Ramesh Kulkarni',
-      role: 'Education Mentor',
-      quote: 'The specialized braille materials unlocked an entirely new world of learning for our youth.',
-      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      id: 'quote-3',
-      name: 'Meera Deshmukh',
-      role: 'Local Supporter',
-      quote: 'Weekly care visits brought dignity, warmth, and nutritious meals to isolated elders.',
-      avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
-    },
-  ];
-
   const defaultReportingControls = {
     countUpAnimation: true,
     showCommitments: false,
     showCommunityVoices: true,
   };
 
-  const [impactMetrics, setImpactMetrics] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_impact_metrics');
-      return saved ? JSON.parse(saved) : defaultImpactMetrics;
-    } catch {
-      return defaultImpactMetrics;
-    }
-  });
-
-  const [impactQuotes, setImpactQuotes] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_impact_quotes');
-      return saved ? JSON.parse(saved) : defaultImpactQuotes;
-    } catch {
-      return defaultImpactQuotes;
-    }
-  });
-
+  const [impactConfig, setImpactConfig] = useState({});
+  const [impactMetrics, setImpactMetrics] = useState([]);
+  const [impactQuotes, setImpactQuotes] = useState([]);
   const [impactDisplayMode, setImpactDisplayMode] = useState('numbers'); // 'numbers' | 'goals'
-
-  const [impactReportingControls, setImpactReportingControls] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_impact_reporting_controls');
-      return saved ? JSON.parse(saved) : defaultReportingControls;
-    } catch {
-      return defaultReportingControls;
-    }
-  });
+  const [impactReportingControls, setImpactReportingControls] = useState(defaultReportingControls);
 
   const [isAddQuoteModalOpen, setIsAddQuoteModalOpen] = useState(false);
   const [editingQuote, setEditingQuote] = useState(null);
@@ -1769,35 +1534,66 @@ function AdminDashboardContent() {
 
   const handleSaveAndPublishImpact = async () => {
     try {
-      localStorage.setItem('zinmatt_impact_metrics', JSON.stringify(impactMetrics));
-      localStorage.setItem('zinmatt_impact_quotes', JSON.stringify(impactQuotes));
-      localStorage.setItem('zinmatt_impact_reporting_controls', JSON.stringify(impactReportingControls));
+      const resolvedCards =
+        impactConfig?.missionAction?.cards !== undefined
+          ? impactConfig.missionAction.cards
+          : Array.isArray(impactConfig?.actionCards)
+          ? impactConfig.actionCards
+          : [];
+      const resolvedVoices =
+        impactConfig?.voicesSection?.quotes !== undefined
+          ? impactConfig.voicesSection.quotes
+          : impactQuotes;
+      const cleanBullets = Array.isArray(impactConfig?.transparencySection?.bullets)
+        ? impactConfig.transparencySection.bullets.map((b) => String(b || '').trim()).filter(Boolean)
+        : [];
 
       const payload = {
+        hero: impactConfig?.hero || {},
         displayMode: impactDisplayMode || 'verified',
         counters: impactMetrics,
-        quotes: impactQuotes,
+        actionCards: resolvedCards,
+        missionAction: {
+          ...(impactConfig?.missionAction || {}),
+          cards: resolvedCards,
+        },
+        quotes: resolvedVoices,
+        voicesSection: {
+          ...(impactConfig?.voicesSection || {}),
+          quotes: resolvedVoices,
+        },
+        transparencySection: {
+          ...(impactConfig?.transparencySection || {}),
+          bullets: cleanBullets,
+        },
+        bottomCta: impactConfig?.bottomCta || {},
         reportingControls: impactReportingControls,
       };
 
-      await api.put('/api/admin/impact-config', payload);
-      showToast('Our Impact verified metrics & stories published live & saved to MongoDB!');
+      const res = await api.put('/api/admin/impact-config', payload);
+      if (res?.config) setImpactConfig(res.config);
+      showToast('Our Impact CMS configuration published live & saved to MongoDB!');
     } catch (e) {
-      console.warn('Impact config save warning:', e);
-      showToast('Saved locally. MongoDB status: ' + (e.message || 'offline'));
+      console.error('Impact config save error:', e);
+      showToast(`Failed to save Our Impact to MongoDB: ${e.message || 'Server error'}`);
     }
   };
 
-  const handleDiscardImpactChanges = () => {
-    setImpactMetrics(defaultImpactMetrics);
-    setImpactQuotes(defaultImpactQuotes);
-    setImpactReportingControls(defaultReportingControls);
+  const handleDiscardImpactChanges = async () => {
     try {
-      localStorage.removeItem('zinmatt_impact_metrics');
-      localStorage.removeItem('zinmatt_impact_quotes');
-      localStorage.removeItem('zinmatt_impact_reporting_controls');
-    } catch {}
-    showToast('Impact metrics and settings reset to defaults.');
+      const res = await api.get('/api/admin/impact-config');
+      if (res?.config) {
+        setImpactMetrics(Array.isArray(res.config.counters) ? res.config.counters : []);
+        setImpactQuotes(Array.isArray(res.config.quotes) ? res.config.quotes : []);
+        if (res.config.reportingControls) {
+          setImpactReportingControls({ ...defaultReportingControls, ...res.config.reportingControls });
+        }
+        if (res.config.displayMode) setImpactDisplayMode(res.config.displayMode);
+      }
+      showToast('Reverted Our Impact to latest MongoDB configuration.');
+    } catch {
+      showToast('Failed to reload Our Impact configuration.');
+    }
   };
 
   const handleAddQuote = (e) => {
@@ -1811,9 +1607,7 @@ function AdminDashboardContent() {
       name: newQuoteForm.name,
       role: newQuoteForm.role || 'Community Supporter',
       quote: newQuoteForm.quote,
-      avatar:
-        newQuoteForm.avatar ||
-        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
+      avatar: newQuoteForm.avatar.trim(),
     };
     setImpactQuotes((prev) => [newQuote, ...prev]);
     setNewQuoteForm({ name: '', role: 'Community Volunteer', quote: '', avatar: '' });
@@ -1880,15 +1674,18 @@ function AdminDashboardContent() {
 
   // Filtered donations
   const filteredDonations = donations.filter((don) => {
+    const st = (don.status || 'pending').toLowerCase();
     const matchesFilter =
-      donationFilter === 'all' ? true : don.status.toLowerCase() === donationFilter.toLowerCase();
+      donationFilter === 'all' ? true : st === donationFilter.toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
     const matchesSearch =
-      searchQuery.trim() === ''
+      q === ''
         ? true
-        : don.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          don.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (don.referenceId && don.referenceId.toLowerCase().includes(searchQuery.toLowerCase())) ||
-          (don.cause && don.cause.toLowerCase().includes(searchQuery.toLowerCase()));
+        : (don.donorName || don.fullName || '').toLowerCase().includes(q) ||
+          (don.email || '').toLowerCase().includes(q) ||
+          (don.razorpayPaymentId || '').toLowerCase().includes(q) ||
+          (don.referenceId || '').toLowerCase().includes(q) ||
+          (don.cause || '').toLowerCase().includes(q);
 
     return matchesFilter && matchesSearch;
   });
@@ -1941,46 +1738,8 @@ function AdminDashboardContent() {
       return;
     }
 
-    const tempId = `vol-${Date.now()}`;
-    const initials = newVolunteerForm.fullName
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase();
-
-    const newVolRecord = {
-      id: tempId,
-      _id: tempId,
-      name: newVolunteerForm.fullName,
-      email: newVolunteerForm.email,
-      phone: newVolunteerForm.phone || '+91 98765 43210',
-      city: newVolunteerForm.city || 'Delhi NCR',
-      initials,
-      initiative: newVolunteerForm.preferredInitiative || 'Free Education',
-      preferredCause: newVolunteerForm.preferredInitiative || 'Free Education',
-      type: 'Volunteer',
-      status: 'Pending',
-      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      message: newVolunteerForm.message || 'Volunteer applicant ready for grassroots deployment.',
-      availability: newVolunteerForm.availability || 'Weekends',
-    };
-
-    setRecords((prev) => [newVolRecord, ...prev]);
-    setIsAddVolunteerModalOpen(false);
-    setNewVolunteerForm({
-      fullName: '',
-      email: '',
-      phone: '',
-      city: 'New Delhi',
-      preferredInitiative: 'Free Education',
-      availability: 'Weekends',
-      message: '',
-    });
-    showToast(`Volunteer application for "${newVolRecord.name}" created!`);
-
     try {
-      await api.post('/api/volunteers', {
+      const res = await api.post('/api/admin/volunteers', {
         fullName: newVolunteerForm.fullName,
         email: newVolunteerForm.email,
         phone: newVolunteerForm.phone,
@@ -1989,56 +1748,148 @@ function AdminDashboardContent() {
         availability: newVolunteerForm.availability,
         message: newVolunteerForm.message,
       });
+
+      const v = res?.volunteer;
+      if (v) {
+        const initials = (v.fullName || 'V')
+          .split(' ')
+          .filter(Boolean)
+          .map((n) => n[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase();
+
+        const newVolRecord = {
+          id: v._id,
+          _id: v._id,
+          name: v.fullName,
+          email: v.email,
+          phone: v.phone || 'Not Provided',
+          city: v.city || '',
+          initials,
+          initiative: v.preferredInitiative || 'Free Education',
+          preferredCause: v.preferredInitiative || 'Free Education',
+          type: 'Volunteer',
+          status: v.status || 'Pending',
+          createdAt: v.createdAt,
+          date: v.createdAt
+            ? new Date(v.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+            : '—',
+          message: v.message || 'Grassroots volunteer application.',
+          availability: v.availability || '',
+        };
+        setRecords((prev) => [newVolRecord, ...prev]);
+      }
+
+      setIsAddVolunteerModalOpen(false);
+      setNewVolunteerForm({
+        fullName: '',
+        email: '',
+        phone: '',
+        city: 'New Delhi',
+        preferredInitiative: 'Free Education',
+        availability: 'Weekends',
+        message: '',
+      });
+      refreshStats();
+      showToast(`Volunteer application for "${newVolunteerForm.fullName}" saved to MongoDB!`);
     } catch (err) {
-      console.warn('[Add Volunteer Warning]', err.message);
+      showToast(`Failed to create volunteer: ${err.message || 'Server error'}`);
     }
   };
 
-  const toggleVolunteerRegSetting = (key) => {
-    setVolunteerRegistrationSettings((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      try {
-        localStorage.setItem('zinmatt_volunteer_reg_settings', JSON.stringify(next));
-      } catch {}
-      api.put('/api/admin/get-involved-config', {
+  const toggleVolunteerRegSetting = async (key) => {
+    const next = { ...volunteerRegistrationSettings, [key]: !volunteerRegistrationSettings[key] };
+    setVolunteerRegistrationSettings(next);
+    setGetInvolvedConfig((prev) => ({ ...(prev || {}), settings: next }));
+    try {
+      const res = await api.put('/api/admin/get-involved-config', {
+        ...(getInvolvedConfig || {}),
         participationCards,
         settings: next,
-      }).catch((e) => console.warn('Get Involved settings sync warning:', e));
+      });
+      if (res?.config) setGetInvolvedConfig(res.config);
       showToast('Registration setting updated & saved to MongoDB');
-      return next;
-    });
+    } catch (err) {
+      showToast(`Failed to save setting: ${err.message || 'Server error'}`);
+    }
   };
 
-  const handleSaveParticipationCardSubmit = (e) => {
+  const refreshVolunteers = async (silent = false) => {
+    try {
+      const res = await api.get('/api/admin/volunteers');
+      if (Array.isArray(res?.volunteers)) {
+        const mappedVolunteers = res.volunteers.map((v) => ({
+          id: v._id,
+          _id: v._id,
+          name: v.fullName || 'Volunteer',
+          email: v.email,
+          phone: v.mobile || v.phone || 'Not Provided',
+          city: v.city || '',
+          pinCode: v.pinCode || '',
+          availability: v.availability || '',
+          initials: (v.fullName || 'V')
+            .split(' ')
+            .filter(Boolean)
+            .map((p) => p[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase(),
+          initiative: v.preferredCause || v.preferredInitiative || 'General Volunteer',
+          preferredCause: v.preferredCause || v.preferredInitiative || 'General Volunteer',
+          type: 'Volunteer',
+          status: v.status || 'pending',
+          createdAt: v.createdAt,
+          date: v.createdAt
+            ? new Date(v.createdAt).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+              })
+            : '—',
+          message: v.note || v.message || 'Grassroots volunteer application.',
+        }));
+        setRecords((prev) => {
+          const enquiriesOnly = prev.filter((r) => r.type === 'Enquiry');
+          return [...mappedVolunteers, ...enquiriesOnly];
+        });
+      }
+      refreshStats();
+      if (!silent) showToast('Volunteer applications refreshed from MongoDB.');
+    } catch {
+      if (!silent) showToast('Failed to refresh volunteer applications.');
+    }
+  };
+
+  const handleSaveParticipationCardSubmit = async (e) => {
     e.preventDefault();
     if (!editingParticipationCard) return;
-    setParticipationCards((prev) => {
-      const next = prev.map((c) =>
-        c.id === editingParticipationCard.id ? editingParticipationCard : c
-      );
-      try {
-        localStorage.setItem('zinmatt_participation_cards', JSON.stringify(next));
-      } catch {}
-      api.put('/api/admin/get-involved-config', {
+    const next = participationCards.map((c) =>
+      c.id === editingParticipationCard.id ? editingParticipationCard : c
+    );
+    try {
+      await api.put('/api/admin/get-involved-config', {
         participationCards: next,
         settings: volunteerRegistrationSettings,
-      }).catch((err) => console.warn('Get Involved cards sync warning:', err));
-      return next;
-    });
-    setEditingParticipationCard(null);
-    showToast(`Updated "${editingParticipationCard.title}" & saved to MongoDB!`);
+      });
+      setParticipationCards(next);
+      setEditingParticipationCard(null);
+      showToast(`Updated "${editingParticipationCard.title}" & saved to MongoDB!`);
+    } catch (err) {
+      showToast(`Failed to update participation card: ${err.message || 'Server error'}`);
+    }
   };
 
-  const handleDiscardVolunteerSettings = () => {
-    setParticipationCards(defaultParticipationCards);
-    setVolunteerRegistrationSettings(defaultRegistrationSettings);
-    localStorage.removeItem('zinmatt_participation_cards');
-    localStorage.removeItem('zinmatt_volunteer_reg_settings');
-    api.put('/api/admin/get-involved-config', {
-      participationCards: defaultParticipationCards,
-      settings: defaultRegistrationSettings,
-    }).catch(() => null);
-    showToast('Get Involved settings reset to defaults');
+  const handleDiscardVolunteerSettings = async () => {
+    try {
+      const res = await api.get('/api/admin/get-involved-config');
+      if (res?.config) {
+        setParticipationCards(Array.isArray(res.config.participationCards) ? res.config.participationCards : []);
+        setVolunteerRegistrationSettings({ ...defaultRegistrationSettings, ...(res.config.settings || {}) });
+      }
+      showToast('Get Involved reloaded from MongoDB');
+    } catch {
+      showToast('Failed to reload Get Involved configuration');
+    }
   };
 
   const handleExportVolunteerCSV = () => {
@@ -2073,23 +1924,28 @@ function AdminDashboardContent() {
     showToast('Volunteer applications exported as CSV!');
   };
 
-  // Contact Us Enquiries Filtering & Handlers (Matches image_efb084.png)
+  // Contact Us Enquiries Filtering & Handlers
   const allInquiries = records.filter((r) => r.type === 'Enquiry');
-  const unreadCount = allInquiries.filter(
-    (r) => r.status === 'Unread' || r.status === 'Pending'
+  const unreadCount = allInquiries.filter((r) => {
+    const s = (r.status || '').toLowerCase();
+    return s === 'unread' || s === 'pending';
+  }).length;
+  const repliedCount = allInquiries.filter(
+    (r) => (r.status || '').toLowerCase() === 'replied'
   ).length;
-  const repliedCount = allInquiries.filter((r) => r.status === 'Replied').length;
-  const archivedCount = allInquiries.filter(
-    (r) => r.status === 'Archived' || r.status === 'Resolved'
-  ).length;
+  const archivedCount = allInquiries.filter((r) => {
+    const s = (r.status || '').toLowerCase();
+    return s === 'archived' || s === 'resolved';
+  }).length;
 
   const filteredInquiries = allInquiries.filter((enq) => {
+    const rawStatus = (enq.status || '').toLowerCase();
     const statusNormalized =
-      enq.status === 'Pending'
+      rawStatus === 'pending'
         ? 'unread'
-        : enq.status === 'Resolved'
+        : rawStatus === 'resolved'
         ? 'archived'
-        : (enq.status || '').toLowerCase();
+        : rawStatus;
 
     const matchesFilter =
       inquiryFilter === 'all' ? true : statusNormalized === inquiryFilter;
@@ -2101,12 +1957,13 @@ function AdminDashboardContent() {
           (enq.email || '').toLowerCase().includes(inquirySearchQuery.toLowerCase()) ||
           (enq.topic || enq.initiative || '')
             .toLowerCase()
-            .includes(inquirySearchQuery.toLowerCase());
+            .includes(inquirySearchQuery.toLowerCase()) ||
+          (enq.message || '').toLowerCase().includes(inquirySearchQuery.toLowerCase());
 
     return matchesFilter && matchesSearch;
   });
 
-  const inquiriesPerPage = 5;
+  const inquiriesPerPage = 8;
   const totalInquiryPages = Math.max(1, Math.ceil(filteredInquiries.length / inquiriesPerPage));
   const paginatedInquiries = filteredInquiries.slice(
     (inquiryPage - 1) * inquiriesPerPage,
@@ -2114,9 +1971,9 @@ function AdminDashboardContent() {
   );
 
   const toggleInquiryStatus = async (item, targetStatus) => {
+    const cur = (item.status || '').toLowerCase();
     const nextStatus =
-      targetStatus ||
-      (item.status === 'Unread' || item.status === 'Pending' ? 'Replied' : 'Unread');
+      targetStatus || (cur === 'unread' || cur === 'pending' ? 'replied' : 'unread');
 
     setRecords((prev) =>
       prev.map((rec) => (rec.id === item.id ? { ...rec, status: nextStatus } : rec))
@@ -2129,11 +1986,57 @@ function AdminDashboardContent() {
     showToast(`Enquiry from ${item.name} marked as ${nextStatus}`);
 
     try {
-      await api.patch(`/api/admin/inquiries/${item.id}`, {
-        status: nextStatus === 'Unread' ? 'Pending' : nextStatus,
+      await api.patch(`/api/admin/contact-messages/${item.id}`, {
+        status: nextStatus,
       });
+      refreshStats();
     } catch (err) {
       console.warn('[Update Inquiry Status Warning]', err.message);
+    }
+  };
+
+  const refreshContactMessages = async (silent = false) => {
+    try {
+      const res = await api
+        .get('/api/admin/contact-messages')
+        .catch(() => api.get('/api/admin/inquiries'));
+      const list = res?.messages || res?.inquiries;
+      if (Array.isArray(list)) {
+        const mappedInquiries = list.map((inq) => ({
+          id: inq._id,
+          _id: inq._id,
+          name: inq.fullName || 'Enquiry',
+          email: inq.email,
+          phone: inq.phone || 'Not Provided',
+          initials: (inq.fullName || 'E')
+            .split(' ')
+            .filter(Boolean)
+            .map((p) => p[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase(),
+          initiative: inq.topic || 'General Inquiry',
+          topic: inq.topic || 'General Inquiry',
+          type: 'Enquiry',
+          status: inq.status || 'unread',
+          createdAt: inq.createdAt,
+          date: inq.createdAt
+            ? new Date(inq.createdAt).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+              })
+            : '—',
+          message: inq.message,
+        }));
+        setRecords((prev) => {
+          const volunteersOnly = prev.filter((r) => r.type === 'Volunteer');
+          return [...volunteersOnly, ...mappedInquiries];
+        });
+      }
+      refreshStats();
+      if (!silent) showToast('Enquiries inbox refreshed from MongoDB.');
+    } catch {
+      if (!silent) showToast('Failed to refresh enquiries inbox.');
     }
   };
 
@@ -2186,66 +2089,120 @@ function AdminDashboardContent() {
 
   const handleSaveAndPublishContact = async () => {
     try {
-      localStorage.setItem('zinmatt_public_contact_info', JSON.stringify(publicContactInfo));
-      localStorage.setItem('zinmatt_social_channels', JSON.stringify(socialChannels));
-      localStorage.setItem('zinmatt_security_alerts', JSON.stringify(securityAlerts));
-
       const payload = {
+        hero: contactConfig?.hero || {},
+        generalSupport: contactConfig?.generalSupport || {},
+        messageSection: contactConfig?.messageSection || {},
+        regionalOffices: {
+          ...(contactConfig?.regionalOffices || {}),
+          fullAddress:
+            contactConfig?.regionalOffices?.fullAddress ?? publicContactInfo.address,
+          gpsCoordinates:
+            contactConfig?.regionalOffices?.gpsCoordinates ?? publicContactInfo.coordinates,
+          officeLabel:
+            contactConfig?.regionalOffices?.officeLabel ??
+            (publicContactInfo.gpsLabel || 'Active GPS Pin on Public Map'),
+        },
         publicInfo: {
           email: publicContactInfo.email,
           phone: publicContactInfo.phone,
           address: publicContactInfo.address,
           mapPin: {
             coordinates: publicContactInfo.coordinates,
-            label: 'Active GPS Pin on Public Map',
+            label: publicContactInfo.gpsLabel || 'Active GPS Pin on Public Map',
           },
         },
-        channels: {
-          instagram: { handle: socialChannels.instagram, enabled: true },
-          facebook: { handle: socialChannels.facebook, enabled: true },
-          linkedin: { handle: socialChannels.linkedin, enabled: true },
-          youtube: { handle: socialChannels.youtube, enabled: true },
-        },
+        channels: Object.fromEntries(
+          Object.entries(socialChannels || {}).map(([k, v]) => [
+            k,
+            {
+              handle: typeof v === 'string' ? v : v?.handle || '',
+              enabled: typeof v === 'string' ? true : Boolean(v?.enabled),
+            },
+          ])
+        ),
         securityAlerts: securityAlerts,
       };
 
-      await api.put('/api/admin/contact-config', payload);
-      setAutoSavedTime('Just now');
+      const res = await api.put('/api/admin/contact-config', payload);
+      if (res?.config) {
+        setContactConfig(res.config);
+      }
+      setAutoSavedTime('Saved to MongoDB');
       showToast('Contact Us settings saved and published to live website & MongoDB!');
     } catch (e) {
-      console.warn('Contact config save warning:', e);
-      setAutoSavedTime('Just now');
-      showToast('Contact Us saved locally. MongoDB status: ' + (e.message || 'offline'));
+      console.error('Contact config save error:', e);
+      showToast(`Failed to save Contact Us to MongoDB: ${e.message || 'Server error'}`);
     }
   };
 
-  const handleDiscardContactChanges = () => {
-    setPublicContactInfo(defaultPublicContactInfo);
-    setSocialChannels(defaultSocialChannels);
-    setSecurityAlerts(defaultSecurityAlerts);
-    localStorage.removeItem('zinmatt_public_contact_info');
-    localStorage.removeItem('zinmatt_social_channels');
-    localStorage.removeItem('zinmatt_security_alerts');
-    showToast('Contact Us settings reset to defaults.');
+  const handleDiscardContactChanges = async () => {
+    try {
+      const res = await api.get('/api/admin/contact-config');
+      if (res?.config) {
+        const c = res.config;
+        setContactConfig(c);
+        setPublicContactInfo({
+          email: c.publicInfo?.email || '',
+          phone: c.publicInfo?.phone || '',
+          address: c.publicInfo?.address || '',
+          coordinates: c.publicInfo?.mapPin?.coordinates || '',
+          gpsLabel: c.publicInfo?.mapPin?.label || '',
+        });
+        if (c.channels) {
+          setSocialChannels(c.channels);
+        }
+        if (c.securityAlerts) setSecurityAlerts({ ...defaultSecurityAlerts, ...c.securityAlerts });
+      }
+      showToast('Contact Us settings reloaded from MongoDB.');
+    } catch {
+      showToast('Failed to reload Contact Us configuration.');
+    }
   };
 
-  const handleSaveMapPin = (e) => {
+  const handleSaveMapPin = async (e) => {
     e.preventDefault();
-    setPublicContactInfo((prev) => ({
-      ...prev,
+    const updatedInfo = {
+      ...publicContactInfo,
       coordinates: mapPinForm.coordinates,
-      address: mapPinForm.landmark || prev.address,
+      address: mapPinForm.landmark || publicContactInfo.address,
+    };
+    setPublicContactInfo(updatedInfo);
+    setContactConfig((prev) => ({
+      ...(prev || {}),
+      regionalOffices: {
+        ...((prev && prev.regionalOffices) || {}),
+        gpsCoordinates: updatedInfo.coordinates,
+        fullAddress: updatedInfo.address,
+      },
     }));
-    try {
-      const updated = {
-        ...publicContactInfo,
-        coordinates: mapPinForm.coordinates,
-        address: mapPinForm.landmark || publicContactInfo.address,
-      };
-      localStorage.setItem('zinmatt_public_contact_info', JSON.stringify(updated));
-    } catch {}
     setIsMapPinModalOpen(false);
-    showToast('Public Map GPS coordinates updated!');
+    try {
+      const res = await api.put('/api/admin/contact-config', {
+        regionalOffices: {
+          ...(contactConfig?.regionalOffices || {}),
+          gpsCoordinates: updatedInfo.coordinates,
+          fullAddress: updatedInfo.address,
+          officeLabel:
+            contactConfig?.regionalOffices?.officeLabel ||
+            updatedInfo.gpsLabel ||
+            'Active GPS Pin on Public Map',
+        },
+        publicInfo: {
+          email: updatedInfo.email,
+          phone: updatedInfo.phone,
+          address: updatedInfo.address,
+          mapPin: {
+            coordinates: updatedInfo.coordinates,
+            label: updatedInfo.gpsLabel || 'Active GPS Pin on Public Map',
+          },
+        },
+      });
+      if (res?.config) setContactConfig(res.config);
+      showToast('Public Map GPS coordinates saved to MongoDB!');
+    } catch (err) {
+      showToast(`Updated coordinates in view; click Save to retry: ${err.message || 'Server error'}`);
+    }
   };
 
   const isAnyDashboardModalOpen = Boolean(
@@ -2329,11 +2286,11 @@ function AdminDashboardContent() {
         {/* Top: Brand Header & Navigation */}
         <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
           <div className="p-6 border-b border-[#333333] flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5">
               {/* <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-[#FB7336] to-[#FCC241] p-[2px] shadow-sm flex items-center justify-center flex-shrink-0"> */}
                 <div className="w-10 h-10 bg-[#242424] rounded-[10px] flex items-center justify-center">
                   <img
-                    src="/zinmatt-logo1.png"
+                    src="/Zinmatt-icon.png"
                     alt="ZINMATT Logo"
                     className="w-10 h-10 object-contain"
                     onError={(e) => {
@@ -2468,7 +2425,7 @@ function AdminDashboardContent() {
                   : activeNav === 'volunteers' || activeNav === 'get-involved'
                   ? 'Manage volunteer applications, participation cards, and registration settings'
                   : activeNav === 'contact'
-                  ? 'ZINMATT Foundation Portal CMS'
+                  ? 'Manage public /contact sections, regional map pin, and live enquiries inbox'
                   : 'Welcome back to the philanthropic impact console'}
               </p>
             </div>
@@ -2583,7 +2540,7 @@ function AdminDashboardContent() {
                 </div>
               </div>
             </div>
-          ) : activeNav === 'home' || activeNav === 'about' || activeNav === 'contact' ? (
+          ) : activeNav === 'home' || activeNav === 'about' || activeNav === 'contact' || activeNav === 'impact' || activeNav === 'gallery' ? (
             <div className="flex items-center gap-2 sm:gap-3">
               <a
                 href={
@@ -2591,6 +2548,10 @@ function AdminDashboardContent() {
                     ? '/'
                     : activeNav === 'about'
                     ? '/about'
+                    : activeNav === 'impact'
+                    ? '/impact'
+                    : activeNav === 'gallery'
+                    ? '/gallery'
                     : '/contact'
                 }
                 target="_blank"
@@ -2608,6 +2569,10 @@ function AdminDashboardContent() {
                     ? handleSaveAndPublishHome
                     : activeNav === 'about'
                     ? handleSaveAndPublishAbout
+                    : activeNav === 'impact'
+                    ? handleSaveAndPublishImpact
+                    : activeNav === 'gallery'
+                    ? handleSaveAndPublishGallery
                     : handleSaveAndPublishContact
                 }
                 className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] font-bold text-xs sm:text-sm shadow-sm hover:shadow-md hover:brightness-105 active:scale-95 inline-flex items-center gap-1.5 transition-all cursor-pointer"
@@ -2636,7 +2601,7 @@ function AdminDashboardContent() {
               </div>
 
               <button
-                onClick={() => showToast(`${stats.unreadEnquiries || 5} unread enquiries awaiting review`)}
+                onClick={() => showToast(`${stats.unreadEnquiries ?? 0} unread enquiries awaiting review`)}
                 className="relative p-2.5 rounded-xl border border-[#EEEEEE] bg-white text-[#242424] hover:bg-[#FFF9F5] transition-colors"
                 title="Notifications"
               >
@@ -2695,6 +2660,9 @@ function AdminDashboardContent() {
           {/* VIEW 3: Gallery */}
           {activeNav === 'gallery' && (
             <AdminGalleryTab
+              setActiveNav={setActiveNav}
+              galleryConfig={galleryConfig}
+              setGalleryConfig={setGalleryConfig}
               galleryPhotos={galleryPhotos}
               galleryCategoryFilter={galleryCategoryFilter}
               setGalleryCategoryFilter={setGalleryCategoryFilter}
@@ -2724,6 +2692,9 @@ function AdminDashboardContent() {
           {/* VIEW 4: Get Involved */}
           {(activeNav === 'volunteers' || activeNav === 'get-involved') && (
             <AdminGetInvolvedTab
+              setActiveNav={setActiveNav}
+              getInvolvedConfig={getInvolvedConfig}
+              setGetInvolvedConfig={setGetInvolvedConfig}
               records={records}
               filteredVolunteers={filteredVolunteers}
               volunteerStatusFilter={volunteerStatusFilter}
@@ -2733,7 +2704,11 @@ function AdminDashboardContent() {
               volunteerPaginationPage={volunteerPaginationPage}
               setVolunteerPaginationPage={setVolunteerPaginationPage}
               handleExportVolunteerCSV={handleExportVolunteerCSV}
+              onRefreshVolunteers={refreshVolunteers}
+              onOpenAddVolunteer={() => setIsAddVolunteerModalOpen(true)}
               toggleRecordStatus={toggleRecordStatus}
+              updateVolunteerStatus={updateVolunteerStatus}
+              handleDeleteVolunteer={handleDeleteVolunteer}
               setSelectedRecord={setSelectedRecord}
               participationCards={participationCards}
               setEditingParticipationCard={setEditingParticipationCard}
@@ -2747,6 +2722,10 @@ function AdminDashboardContent() {
           {/* VIEW 5: Contact Us */}
           {activeNav === 'contact' && (
             <AdminContactUsTab
+              setActiveNav={setActiveNav}
+              adminUser={adminUser}
+              contactConfig={contactConfig}
+              setContactConfig={setContactConfig}
               allInquiries={allInquiries}
               unreadCount={unreadCount}
               repliedCount={repliedCount}
@@ -2758,10 +2737,12 @@ function AdminDashboardContent() {
               inquiryPage={inquiryPage}
               setInquiryPage={setInquiryPage}
               handleExportInquiriesCSV={handleExportInquiriesCSV}
+              onRefreshInquiries={refreshContactMessages}
               paginatedInquiries={paginatedInquiries}
               filteredInquiries={filteredInquiries}
               totalInquiryPages={totalInquiryPages}
               toggleInquiryStatus={toggleInquiryStatus}
+              handleDeleteInquiry={handleDeleteInquiry}
               setSelectedInquiry={setSelectedInquiry}
               publicContactInfo={publicContactInfo}
               setPublicContactInfo={setPublicContactInfo}
@@ -2838,6 +2819,9 @@ function AdminDashboardContent() {
           {activeNav === 'impact' && (
             <AppErrorBoundary title="Our Impact Tab Error" message="Could not render the Our Impact tab. Click below to try again.">
               <AdminImpactTab
+                setActiveNav={setActiveNav}
+                impactConfig={impactConfig}
+                setImpactConfig={setImpactConfig}
                 setImpactDisplayMode={setImpactDisplayMode}
                 impactDisplayMode={impactDisplayMode}
                 impactMetrics={impactMetrics}
@@ -2846,9 +2830,6 @@ function AdminDashboardContent() {
                 handleMetricChange={handleMetricChange}
                 impactQuotes={impactQuotes}
                 setImpactQuotes={setImpactQuotes}
-                setIsAddQuoteModalOpen={setIsAddQuoteModalOpen}
-                setEditingQuote={setEditingQuote}
-                handleDeleteQuote={handleDeleteQuote}
                 impactReportingControls={impactReportingControls}
                 toggleReportingControl={toggleReportingControl}
                 handleDiscardImpactChanges={handleDiscardImpactChanges}
@@ -2889,15 +2870,31 @@ function AdminDashboardContent() {
             </div>
 
             <div className="space-y-3.5 text-xs text-[#444444]">
-              <div className="p-3 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1">
+              <div className="p-3 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] space-y-1.5">
                 <p>
                   <span className="font-semibold text-[#242424]">Email:</span>{' '}
                   <span className="font-mono">{selectedRecord.email}</span>
                 </p>
                 <p>
-                  <span className="font-semibold text-[#242424]">Phone:</span>{' '}
+                  <span className="font-semibold text-[#242424]">Mobile / Phone:</span>{' '}
                   <span>{selectedRecord.phone}</span>
                 </p>
+                {(selectedRecord.city || selectedRecord.pinCode) && (
+                  <p>
+                    <span className="font-semibold text-[#242424]">Location / PIN:</span>{' '}
+                    <span>
+                      {[selectedRecord.city, selectedRecord.pinCode ? `PIN: ${selectedRecord.pinCode}` : '']
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </span>
+                  </p>
+                )}
+                {selectedRecord.availability && (
+                  <p>
+                    <span className="font-semibold text-[#242424]">Availability:</span>{' '}
+                    <span>{selectedRecord.availability}</span>
+                  </p>
+                )}
                 <p>
                   <span className="font-semibold text-[#242424]">Submitted:</span>{' '}
                   <span>{selectedRecord.date}</span>
@@ -3116,13 +3113,42 @@ function AdminDashboardContent() {
             <form onSubmit={handleAddPhoto} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-[#242424] mb-1">
-                  Image URL / Link <span className="text-[#FB7336]">*</span>
+                  Image URL / Link or File Upload <span className="text-[#FB7336]">*</span>
                 </label>
                 <input
-                  type="url"
-                  placeholder="https://images.unsplash.com/..."
+                  type="text"
+                  placeholder="https://ik.imagekit.io/..."
                   value={newPhotoUrl}
                   onChange={(e) => setNewPhotoUrl(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336] mb-2"
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                      setNewPhotoUrl(String(ev.target?.result || ''));
+                      if (!newPhotoCaption) setNewPhotoCaption(file.name.replace(/\.[^/.]+$/, ''));
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="block w-full text-[11px] text-[#666666] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#FFF0E8] file:text-[#FB7336] hover:file:bg-[#FFE5D6]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#242424] mb-1">
+                  Photo Title <span className="text-[#FB7336]">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Rural classroom learning session, Alwar"
+                  value={newPhotoCaption}
+                  onChange={(e) => setNewPhotoCaption(e.target.value)}
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
                 />
@@ -3130,32 +3156,47 @@ function AdminDashboardContent() {
 
               <div>
                 <label className="block font-semibold text-[#242424] mb-1">
-                  Caption / Location
+                  Short Description / Caption
                 </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Rural classroom learning session, Alwar"
-                  value={newPhotoCaption}
-                  onChange={(e) => setNewPhotoCaption(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                <textarea
+                  rows={2}
+                  placeholder="Short description of this grassroots moment..."
+                  value={newPhotoDesc}
+                  onChange={(e) => setNewPhotoDesc(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336] resize-none"
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-[#242424] mb-1">
-                  Core Category
+              <div className="grid grid-cols-2 gap-3 items-end">
+                <div>
+                  <label className="block font-semibold text-[#242424] mb-1">
+                    Core Category
+                  </label>
+                  <select
+                    value={newPhotoCategory}
+                    onChange={(e) => setNewPhotoCategory(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                  >
+                    {(Array.isArray(galleryConfig?.categories) && galleryConfig.categories.length > 0
+                      ? galleryConfig.categories
+                      : ['Education', 'Inclusive Learning', 'Elderly Care', 'Cleanliness Drives', 'Volunteers']
+                    ).map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <label className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newPhotoFeatured}
+                    onChange={(e) => setNewPhotoFeatured(e.target.checked)}
+                    className="w-4 h-4 accent-[#FB7336]"
+                  />
+                  <span className="font-semibold text-[#242424]">Featured Photo</span>
                 </label>
-                <select
-                  value={newPhotoCategory}
-                  onChange={(e) => setNewPhotoCategory(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
-                >
-                  <option value="Education">Education</option>
-                  <option value="Inclusive Learning">Inclusive Learning</option>
-                  <option value="Elderly Care">Elderly Care</option>
-                  <option value="Cleanliness Drives">Cleanliness Drives</option>
-                  <option value="Volunteers">Volunteers</option>
-                </select>
               </div>
 
               <div className="pt-3 border-t border-[#EEEEEE] flex items-center justify-end gap-3">
@@ -3501,7 +3542,7 @@ function AdminDashboardContent() {
                 <label className="block font-semibold text-[#242424] mb-1">Card Cover Image URL</label>
                 <input
                   type="text"
-                  placeholder="https://images.unsplash.com/..."
+                  placeholder="https://..."
                   value={newInitiativeForm.image}
                   onChange={(e) => setNewInitiativeForm({ ...newInitiativeForm, image: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-[#242424] focus:outline-none focus:border-[#FB7336]"
@@ -3586,7 +3627,7 @@ function AdminDashboardContent() {
                 <label className="block font-semibold text-[#242424] mb-1">Avatar Photo URL</label>
                 <input
                   type="text"
-                  placeholder="https://images.unsplash.com/..."
+                  placeholder="https://..."
                   value={newQuoteForm.avatar}
                   onChange={(e) => setNewQuoteForm({ ...newQuoteForm, avatar: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-[#242424] focus:outline-none focus:border-[#FB7336]"
@@ -3743,6 +3784,21 @@ function AdminDashboardContent() {
               </div>
 
               <div>
+                <label className="block font-semibold text-[#242424] mb-1">Short Description</label>
+                <textarea
+                  rows={2}
+                  value={editingGalleryPhoto.description || ''}
+                  onChange={(e) =>
+                    setEditingGalleryPhoto({
+                      ...editingGalleryPhoto,
+                      description: e.target.value,
+                    })
+                  }
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-[#242424] focus:outline-none focus:border-[#FB7336] resize-none"
+                />
+              </div>
+
+              <div>
                 <label className="block font-semibold text-[#242424] mb-1">Category</label>
                 <select
                   value={editingGalleryPhoto.category || 'Education'}
@@ -3754,11 +3810,14 @@ function AdminDashboardContent() {
                   }
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-[#242424] focus:outline-none focus:border-[#FB7336]"
                 >
-                  <option value="Education">Education</option>
-                  <option value="Inclusive Learning">Inclusive Learning</option>
-                  <option value="Elderly Care">Elderly Care</option>
-                  <option value="Cleanliness Drives">Cleanliness Drives</option>
-                  <option value="Volunteers">Volunteers</option>
+                  {(Array.isArray(galleryConfig?.categories) && galleryConfig.categories.length > 0
+                    ? galleryConfig.categories
+                    : ['Education', 'Inclusive Learning', 'Elderly Care', 'Cleanliness Drives', 'Volunteers']
+                  ).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -3777,6 +3836,21 @@ function AdminDashboardContent() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-[#242424] focus:outline-none focus:border-[#FB7336]"
                 />
               </div>
+
+              <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingGalleryPhoto.isPinned)}
+                  onChange={(e) =>
+                    setEditingGalleryPhoto({
+                      ...editingGalleryPhoto,
+                      isPinned: e.target.checked,
+                    })
+                  }
+                  className="w-4 h-4 accent-[#FB7336]"
+                />
+                <span className="font-semibold text-[#242424]">Featured Photo</span>
+              </label>
 
               <div className="pt-3 border-t border-[#EEEEEE] flex items-center justify-end gap-3">
                 <button
@@ -4045,15 +4119,21 @@ function AdminDashboardContent() {
             </div>
 
             <div className="space-y-3 text-xs text-[#444444] bg-[#FFFDFB] p-4 rounded-xl border border-[#EEEEEE] mb-4">
-              <div className="grid grid-cols-2 gap-2 pb-2 border-b border-[#EEEEEE]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pb-2 border-b border-[#EEEEEE]">
                 <div>
-                  <span className="font-semibold text-[#242424] block text-[11px] text-gray-500 uppercase">
+                  <span className="font-semibold block text-[11px] text-gray-500 uppercase">
                     Email
                   </span>
-                  <span className="font-mono text-[#242424]">{selectedInquiry.email}</span>
+                  <span className="font-mono text-[#242424] break-all">{selectedInquiry.email}</span>
                 </div>
                 <div>
-                  <span className="font-semibold text-[#242424] block text-[11px] text-gray-500 uppercase">
+                  <span className="font-semibold block text-[11px] text-gray-500 uppercase">
+                    Phone
+                  </span>
+                  <span className="text-[#242424]">{selectedInquiry.phone || 'Not Provided'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold block text-[11px] text-gray-500 uppercase">
                     Date Received
                   </span>
                   <span className="text-[#242424]">{selectedInquiry.date}</span>
@@ -4061,10 +4141,10 @@ function AdminDashboardContent() {
               </div>
 
               <div>
-                <span className="font-semibold text-[#242424] block text-[11px] text-gray-500 uppercase mb-1">
+                <span className="font-semibold block text-[11px] text-gray-500 uppercase mb-1">
                   Message
                 </span>
-                <p className="p-3 rounded-lg bg-white border border-[#EEEEEE] leading-relaxed text-[#242424]">
+                <p className="p-3 rounded-lg bg-white border border-[#EEEEEE] leading-relaxed text-[#242424] whitespace-pre-wrap">
                   "{selectedInquiry.message}"
                 </p>
               </div>
@@ -4086,17 +4166,31 @@ function AdminDashboardContent() {
               </div>
 
               <div className="pt-3 border-t border-[#EEEEEE] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => toggleInquiryStatus(selectedInquiry, 'Replied')}
+                    onClick={() => toggleInquiryStatus(selectedInquiry, 'read')}
+                    className="px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Mark Read
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleInquiryStatus(selectedInquiry, 'replied')}
                     className="px-3 py-1.5 rounded-xl border border-[#BBF7D0] bg-[#DCFCE7]/60 text-[#16A34A] hover:bg-[#DCFCE7] font-semibold text-xs transition-colors cursor-pointer"
                   >
                     Mark Replied
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggleInquiryStatus(selectedInquiry, 'Unread')}
+                    onClick={() => toggleInquiryStatus(selectedInquiry, 'archived')}
+                    className="px-3 py-1.5 rounded-xl border border-gray-200 bg-gray-100 text-gray-700 hover:bg-gray-200 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Archive
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleInquiryStatus(selectedInquiry, 'unread')}
                     className="px-3 py-1.5 rounded-xl border border-[#FDE68A] bg-[#FEF3C7]/60 text-[#D97706] hover:bg-[#FEF3C7] font-semibold text-xs transition-colors cursor-pointer"
                   >
                     Mark Unread

@@ -15,18 +15,33 @@ const volunteerSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: [true, 'Phone number is required'],
+      required: [true, 'Phone / mobile number is required'],
       trim: true,
+    },
+    mobile: {
+      type: String,
+      trim: true,
+      default: '',
     },
     city: {
       type: String,
       trim: true,
       default: '',
     },
+    pinCode: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     preferredInitiative: {
       type: String,
-      required: [true, 'Preferred initiative is required'],
+      required: [true, 'Preferred initiative / cause is required'],
       trim: true,
+    },
+    preferredCause: {
+      type: String,
+      trim: true,
+      default: '',
     },
     availability: {
       type: String,
@@ -38,10 +53,19 @@ const volunteerSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    note: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    consent: {
+      type: Boolean,
+      default: true,
+    },
     status: {
       type: String,
-      enum: ['Pending', 'Approved', 'Archived'],
-      default: 'Pending',
+      enum: ['pending', 'approved', 'rejected', 'Pending', 'Approved', 'Rejected', 'Archived'],
+      default: 'pending',
     },
   },
   {

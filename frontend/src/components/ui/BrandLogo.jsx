@@ -30,7 +30,7 @@ export default function BrandLogo({
       <div className="relative flex items-center justify-center flex-shrink-0">
         {!imageError ? (
           <img
-            src="/zinmatt-logo1.png"
+            src="/Zinmatt-icon.png"
             alt="ZINMATT Foundation Emblem"
             className={`${currentSize.img} object-contain transition-transform duration-200 hover:scale-105 ${imageClassName}`}
             onError={() => setImageError(true)}

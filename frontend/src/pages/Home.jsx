@@ -1,15 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import Lenis from 'lenis';
+import {
+  motion,
+  useScroll,
+  useTransform,
+  useInView,
+} from 'framer-motion';
 import api from '../lib/api';
 import { useDonateModal } from '../context/DonateModalContext';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import Container from '../components/ui/Container';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import GradientIconBox from '../components/ui/GradientIconBox';
-import SectionHeader from '../components/ui/SectionHeader';
-import MobileCarousel from '../components/ui/MobileCarousel';
+import BannerImage from '../components/ui/BannerImage';
 import {
   Heart,
   GraduationCap,
@@ -17,7 +20,8 @@ import {
   HeartHandshake,
   Sparkles,
   ArrowRight,
-  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Users,
   Share2,
   ShieldCheck,
@@ -26,59 +30,446 @@ import {
   Award,
   Leaf,
   PhoneCall,
+  Quote,
+  CheckCircle2,
 } from 'lucide-react';
 
-export default function Home() {
-  const [galleryFilter, setGalleryFilter] = useState('All');
-  const { openDonateModal } = useDonateModal();
-  const [homeConfig, setHomeConfig] = useState(null);
+const SMOOTH_EASE = [0.22, 1, 0.36, 1];
 
-  // Load live published configuration from MongoDB with localStorage fallback
+/**
+ * Animated count-up component for strings like "15,000+", "2,400+", "340+".
+ * Preserves exact formatting and suffix while counting cleanly on viewport entry.
+ */
+function AnimatedCount({ value }) {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: true, amount: 0.35 });
+  const raw = String(value || '0');
+  const match = raw.match(/^([^\d]*)([\d,]+)(.*)$/);
+  const prefix = match ? match[1] : '';
+  const targetNum = match ? parseInt(match[2].replace(/,/g, ''), 10) : 0;
+  const suffix = match ? match[3] : '';
+  const [displayNum, setDisplayNum] = useState(0);
+
+  useEffect(() => {
+    if (!isInView || !targetNum) return;
+    let rafId;
+    const duration = 1200;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const elapsed = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      setDisplayNum(Math.round(targetNum * eased));
+      if (elapsed < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [isInView, targetNum]);
+
+  if (!match) {
+    return <span ref={ref}>{raw}</span>;
+  }
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {prefix}
+      {isInView ? displayNum.toLocaleString('en-IN') : '0'}
+      {suffix}
+    </span>
+  );
+}
+
+/**
+ * Hero Banner with dedicated mounted ref so useScroll never binds to null during loading.
+ */
+function HeroBannerSection({
+  hero,
+  rawHeadline,
+  headlinePart1,
+  headlinePart2,
+  headlinePart3,
+  bannerSrc,
+  openDonateModal,
+  onScrollToAbout,
+}) {
+  const heroRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const heroImageY = useTransform(scrollYProgress, [0, 1], [0, 56]);
+
+  return (
+    <section
+      ref={heroRef}
+      id="hero"
+      className="relative w-full min-h-[85vh] flex items-center overflow-hidden bg-[#1A1614]"
+    >
+      {bannerSrc && (
+        <motion.div
+          style={{ y: heroImageY }}
+          className="absolute inset-0 w-full h-[112%] -top-[6%] pointer-events-none will-change-transform transform-gpu"
+        >
+          <BannerImage
+            src={bannerSrc}
+            alt={rawHeadline || 'ZINMATT Foundation'}
+            skeletonClassName="bg-[#1A1614]"
+            className="w-full h-full object-cover object-[center_20%] select-none"
+          />
+        </motion.div>
+      )}
+
+      {/* Left-to-right editorial gradient scrim */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1A1614]/92 via-[#1A1614]/65 to-[#1A1614]/15"
+        aria-hidden="true"
+      />
+
+      <Container className="relative z-10 py-24 sm:py-28">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={{
+            hidden: {},
+            visible: {
+              transition: { staggerChildren: 0.09 },
+            },
+          }}
+          className="max-w-2xl text-left space-y-5"
+        >
+          {hero.accentTag && (
+            <motion.div
+              variants={{
+                hidden: { opacity: 0, y: 18 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: SMOOTH_EASE } },
+              }}
+            >
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{hero.accentTag}</span>
+              </span>
+            </motion.div>
+          )}
+
+          {rawHeadline && (
+            <motion.h1
+              variants={{
+                hidden: { opacity: 0, y: 24 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: SMOOTH_EASE } },
+              }}
+              className="font-['Arial',_Helvetica,_sans-serif] text-4xl sm:text-5xl lg:text-[58px] font-bold tracking-tight leading-[1.1] text-white"
+            >
+              {headlinePart1 && <span>{headlinePart1} </span>}
+              {headlinePart2 && (
+                <span className="bg-gradient-to-r from-[#FB7336] to-[#FCC241] bg-clip-text text-transparent">
+                  {headlinePart2}
+                </span>
+              )}
+              {headlinePart3 && <span> {headlinePart3}</span>}
+            </motion.h1>
+          )}
+
+          {(hero.supportersTitle || (Array.isArray(hero.trustBadges) && hero.trustBadges.length > 0)) && (
+            <motion.p
+              variants={{
+                hidden: { opacity: 0, y: 20 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: SMOOTH_EASE } },
+              }}
+              className="font-['Inter',_sans-serif] italic text-base sm:text-lg text-[#FCC241] font-medium"
+            >
+              {hero.supportersTitle || hero.trustBadges.join(' • ')}
+            </motion.p>
+          )}
+
+          {(hero.description || hero.subheadline) && (
+            <motion.p
+              variants={{
+                hidden: { opacity: 0, y: 20 },
+                visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: SMOOTH_EASE } },
+              }}
+              className="font-['Inter',_sans-serif] text-sm sm:text-base lg:text-lg text-gray-200 leading-relaxed max-w-xl"
+            >
+              {hero.description || hero.subheadline}
+            </motion.p>
+          )}
+
+          <motion.div
+            variants={{
+              hidden: { opacity: 0, y: 20 },
+              visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: SMOOTH_EASE } },
+            }}
+            className="pt-2 flex flex-wrap items-center gap-3.5"
+          >
+            {(hero.primaryBtnLabel || hero.primaryCtaLabel) && (
+              <button
+                type="button"
+                onClick={() => openDonateModal()}
+                className="bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] font-bold px-7 py-3.5 text-sm sm:text-base rounded-full shadow-lg hover:brightness-105 hover:-translate-y-0.5 transition-all inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>{hero.primaryBtnLabel || hero.primaryCtaLabel}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+
+            {(hero.secondaryBtnLabel || hero.secondaryCtaLabel) && (
+              <button
+                type="button"
+                onClick={onScrollToAbout}
+                className="bg-white/10 backdrop-blur-md text-white border border-white/40 hover:bg-white/20 font-semibold px-7 py-3.5 text-sm sm:text-base rounded-full transition-all cursor-pointer"
+              >
+                {hero.secondaryBtnLabel || hero.secondaryCtaLabel}
+              </button>
+            )}
+          </motion.div>
+        </motion.div>
+      </Container>
+    </section>
+  );
+}
+
+/**
+ * Signature sticky stacking card for "What We Do" programs.
+ * Driven cleanly by parent non-sticky scroll progress to avoid sticky jitter.
+ */
+function StackingProgramCard({ item, index, total, palette, progress }) {
+  const stepStart = index / Math.max(total, 1);
+  const targetScale = 1 - (total - 1 - index) * 0.025;
+  const scale = useTransform(progress, [stepStart, 1], [1, targetScale]);
+  const isLightText = palette.isDarkText === false;
+
+  return (
+    <div
+      className="md:sticky w-full"
+      style={{
+        top: `calc(6.25rem + ${index * 12}px)`,
+        zIndex: index + 1,
+      }}
+    >
+      <motion.div
+        style={{ scale }}
+        className={`rounded-3xl overflow-hidden shadow-xl border border-black/5 grid grid-cols-1 md:grid-cols-12 min-h-[340px] lg:min-h-[390px] will-change-transform transform-gpu ${palette.bg}`}
+      >
+        {/* Left Copy */}
+        <div className="md:col-span-6 p-7 sm:p-10 lg:p-12 flex flex-col justify-between gap-5">
+          <div className="space-y-3">
+            {item.badge && (
+              <span
+                className={`inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+                  isLightText
+                    ? 'bg-white/20 text-white border border-white/30'
+                    : 'bg-white/80 text-[#FB7336] border border-[#FB7336]/20'
+                }`}
+              >
+                {item.badge}
+              </span>
+            )}
+
+            <h3
+              className={`font-['Arial',_Helvetica,_sans-serif] font-bold text-2xl sm:text-3xl lg:text-[34px] leading-tight ${
+                isLightText ? 'text-white' : 'text-[#242424]'
+              }`}
+            >
+              {item.title}
+            </h3>
+
+            {item.bullets?.[0] && (
+              <p
+                className={`font-['Inter',_sans-serif] italic text-sm sm:text-base font-medium ${
+                  isLightText ? 'text-white/95' : 'text-[#FB7336]'
+                }`}
+              >
+                {item.bullets[0]}
+              </p>
+            )}
+
+            {item.bullets && item.bullets.length > 0 && (
+              <ul
+                className={`space-y-2 pt-2 text-xs sm:text-sm ${
+                  isLightText ? 'text-white/90' : 'text-[#444444]'
+                }`}
+              >
+                {item.bullets.map((b, bIdx) => (
+                  <li key={bIdx} className="flex items-start gap-2.5">
+                    <CheckCircle2
+                      className={`w-4 h-4 mt-0.5 flex-shrink-0 ${
+                        isLightText ? 'text-white' : 'text-[#FB7336]'
+                      }`}
+                    />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="pt-2">
+            <Link
+              to={item.link || '/initiatives'}
+              className={`inline-flex items-center gap-2 font-bold text-sm px-5 py-2.5 rounded-full transition-all shadow-sm hover:shadow-md group ${
+                isLightText
+                  ? 'bg-white text-[#242424] hover:bg-[#FFF9F5]'
+                  : 'bg-[#242424] text-white hover:bg-[#FB7336]'
+              }`}
+            >
+              <span>{item.linkLabel || 'Learn More'}</span>
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Right Image */}
+        <div className="md:col-span-6 relative min-h-[240px] md:min-h-full overflow-hidden bg-black/10 group">
+          {item.image ? (
+            <img
+              src={item.image}
+              alt={item.title}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-[#FFF9F5]">
+              <Heart className="w-10 h-10 text-[#FB7336]/40" />
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+/**
+ * Sticky Stacking Programs wrapper so scroll tracking is attached to a non-sticky parent.
+ */
+function InitiativesStackSection({ initiativesSec, displayedInitiatives, cardPalettes }) {
+  const stackRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: stackRef,
+    offset: ['start start', 'end end'],
+  });
+
+  return (
+    <section id="initiatives" className="pt-8 sm:pt-10 pb-12 sm:pb-16 bg-[#FFFFFF]">
+      <Container size="default">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.08 }}
+          transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+          className="text-center max-w-2xl mx-auto mb-8 sm:mb-10 space-y-3"
+        >
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFEAD0] border border-[#FB7336]/25 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
+            <span>{initiativesSec.pillTag || 'WHAT WE DO'}</span>
+          </div>
+
+          {initiativesSec.heading && (
+            <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424] leading-tight">
+              {initiativesSec.heading}
+            </h2>
+          )}
+
+          {initiativesSec.subheading && (
+            <p className="text-sm sm:text-base text-[#666666]">
+              {initiativesSec.subheading}
+            </p>
+          )}
+        </motion.div>
+
+        <div ref={stackRef} className="space-y-8 sm:space-y-10 pb-8">
+          {displayedInitiatives.map((item, idx) => (
+            <StackingProgramCard
+              key={item.id || idx}
+              item={item}
+              index={idx}
+              total={displayedInitiatives.length}
+              palette={cardPalettes[idx % cardPalettes.length]}
+              progress={scrollYProgress}
+            />
+          ))}
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+export default function Home() {
+  const { isOpen: isDonateModalOpen, openDonateModal } = useDonateModal();
+  const [homeConfig, setHomeConfig] = useState(null);
+  const [impactConfig, setImpactConfig] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const lenisRef = useRef(null);
+
+  // Stories Carousel State
+  const [galleryFilter, setGalleryFilter] = useState('All');
+  const [activeStoryIndex, setActiveStoryIndex] = useState(0);
+  const [storyDirection, setStoryDirection] = useState(1);
+  const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+
+  // Smooth inertia scroll with Lenis
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.0,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      wheelMultiplier: 0.9,
+      touchMultiplier: 1.4,
+    });
+    lenisRef.current = lenis;
+
+    let rafId;
+    const raf = (time) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!lenisRef.current) return;
+    if (isDonateModalOpen) lenisRef.current.stop();
+    else lenisRef.current.start();
+  }, [isDonateModalOpen]);
+
+  const scrollToAbout = () => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo('#about', { offset: -80 });
+    } else {
+      document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // Load live published configurations strictly from MongoDB
   useEffect(() => {
     let isMounted = true;
-    api
-      .get('/api/home-config')
-      .then((res) => {
-        if (isMounted && res) {
-          const cfg = res.config || res;
-          setHomeConfig(cfg);
+    setIsLoading(true);
+
+    Promise.allSettled([api.get('/api/home-config'), api.get('/api/impact-config')])
+      .then(([homeRes, impactRes]) => {
+        if (!isMounted) return;
+        if (homeRes.status === 'fulfilled' && homeRes.value) {
+          setHomeConfig(homeRes.value.config || homeRes.value);
+        }
+        if (impactRes.status === 'fulfilled' && impactRes.value) {
+          setImpactConfig(impactRes.value.config || impactRes.value);
         }
       })
-      .catch((err) => {
-        console.warn('[Home Config Load Fallback]', err);
-        try {
-          const cached = localStorage.getItem('zinmatt_home_page_config');
-          const cachedSections = localStorage.getItem('zinmatt_home_sections');
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            setHomeConfig({
-              ...parsed,
-              sectionOrder: cachedSections ? JSON.parse(cachedSections) : parsed.sectionOrder,
-            });
-          }
-        } catch {}
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
       });
 
     return () => {
       isMounted = false;
     };
   }, []);
-
-  // Section Visibility and Custom Ordering (All 7 Sections)
-  const defaultSectionOrder = [
-    { id: 'hero', number: 1, name: '1. Hero Banner', enabled: true },
-    { id: 'about', number: 2, name: '2. About ZINMATT', enabled: true },
-    { id: 'initiatives', number: 3, name: '3. What We Do (Initiatives)', enabled: true },
-    { id: 'pillars', number: 4, name: '4. Core Commitments (Values)', enabled: true },
-    { id: 'get_involved', number: 5, name: '5. Be a Part of the Change', enabled: true },
-    { id: 'trust_strip', number: 6, name: '6. Orange Gradient Trust Strip', enabled: true },
-    { id: 'stories', number: 7, name: '7. Moments of Impact & Community', enabled: true },
-  ];
-
-  const orderToRender =
-    homeConfig?.sectionOrder && Array.isArray(homeConfig.sectionOrder) && homeConfig.sectionOrder.length > 0
-      ? homeConfig.sectionOrder.map((s) => s.id)
-      : defaultSectionOrder.map((s) => s.id);
 
   const isSectionVisible = (secId) => {
     if (!homeConfig?.sectionOrder || !Array.isArray(homeConfig.sectionOrder)) return true;
@@ -87,77 +478,140 @@ export default function Home() {
     return item.enabled !== false && item.visible !== false;
   };
 
-  // Icon Resolver Helper for dynamic icon strings from DB
   const iconMap = {
     GraduationCap,
     Eye,
     HeartHandshake,
     Sparkles,
     Users,
+    Heart,
     Award,
     Share2,
-    Leaf,
-    Heart,
-    BookOpen,
     ShieldCheck,
     Calendar,
+    BookOpen,
+    Leaf,
   };
 
-  const resolveIcon = (icon) => {
-    if (typeof icon === 'function') return icon;
-    if (typeof icon === 'string' && iconMap[icon]) return iconMap[icon];
-    return Sparkles;
-  };
+  const resolveIcon = (name) => iconMap[name] || Heart;
 
-  // =========================================================================
-  // DEFAULT STATIC DATA (Guarantees zero blank screen while loading)
-  // =========================================================================
+  // Dynamic collections derived strictly from MongoDB responses
+  const hero = homeConfig?.hero || {};
+  const about = homeConfig?.aboutPreview || {};
+  const initiativesSec = homeConfig?.initiativesShowcase || {};
+  const coreValuesSec = homeConfig?.coreValues || {};
+  const getInvolvedSec = homeConfig?.getInvolvedSection || {};
+  const trustStrip = homeConfig?.trustStrip || {};
+  const storiesSec = homeConfig?.storiesSection || {};
 
-  // Highlight Strip Metrics (Optional Band)
-  const highlightMetrics = [
-    {
-      id: 'hl-1',
-      metric: '15,000+',
-      label: 'Children Supported',
-      description: 'Foundational literacy, learning kits & tablets',
-      icon: GraduationCap,
-    },
-    {
-      id: 'hl-2',
-      metric: '2,400+',
-      label: 'Educational Aids',
-      description: 'Tactile kits & Braille reading systems',
-      icon: Eye,
-    },
-    {
-      id: 'hl-3',
-      metric: '2,100+',
-      label: 'Elderly Assisted',
-      description: 'Geriatric health screenings & food supplies',
-      icon: HeartHandshake,
-    },
-    {
-      id: 'hl-4',
-      metric: '340+',
-      label: 'Cleanliness Drives',
-      description: 'Neighborhood cleanups & community tree planting',
-      icon: Leaf,
-    },
-  ];
+  const displayedInitiatives = Array.isArray(initiativesSec.cards)
+    ? initiativesSec.cards.map((c, i) => ({
+        id: c.id || `init-${i}`,
+        badge: c.badge || '',
+        title: c.title || '',
+        image: c.imageUrl || c.image || '',
+        bullets: Array.isArray(c.bullets) ? c.bullets.filter(Boolean) : [],
+        linkLabel: c.linkLabel || 'Learn More',
+        link: c.link || '/initiatives',
+      }))
+    : [];
 
-  // Dynamic arrays from MongoDB with empty default fallbacks
-  const defaultInitiatives = [];
-  const defaultInitiativePhotoStrip = [];
-  const defaultCoreValues = [];
-  const defaultHelpCards = [];
-  const defaultStoryItems = [];
+  const photoStrip = Array.isArray(initiativesSec.photoStrip)
+    ? initiativesSec.photoStrip.filter(Boolean)
+    : [];
 
-  // Dynamic Content Bindings
-  const rawHeadline =
-    homeConfig?.hero?.headline || 'Building a Better Tomorrow, One Life at a Time.';
-  const highlightText = homeConfig?.hero?.highlightText || '';
+  const impactMetrics =
+    Array.isArray(homeConfig?.impactStrip?.items) && homeConfig.impactStrip.items.length > 0
+      ? homeConfig.impactStrip.items.map((it, idx) => ({
+          id: it.id || `stat-${idx}`,
+          metric: it.metric || '0',
+          label: it.label || '',
+          description: it.description || '',
+          icon: resolveIcon(it.icon),
+        }))
+      : Array.isArray(impactConfig?.counters)
+      ? impactConfig.counters
+          .filter((c) => c.visible !== false && c.enabled !== false)
+          .map((c, idx) => ({
+            id: c.id || `counter-${idx}`,
+            metric: c.value || '0',
+            label: c.title || c.label || '',
+            description: c.subtitle || '',
+            icon: resolveIcon(c.icon),
+          }))
+      : [];
 
-  // Calculate Hero Headline text splitting
+  const displayedCoreValues = Array.isArray(coreValuesSec.cards)
+    ? coreValuesSec.cards.map((v, i) => ({
+        id: v.id || `val-${i}`,
+        title: v.title || '',
+        description: v.description || '',
+        linkLabel: v.linkLabel || 'Learn More',
+        icon: resolveIcon(v.icon),
+        link: v.link || '/initiatives',
+      }))
+    : [];
+
+  const displayedHelpCards = Array.isArray(getInvolvedSec.cards)
+    ? getInvolvedSec.cards.map((c, i) => ({
+        id: c.id || `help-${i}`,
+        title: c.title || '',
+        description: c.description || '',
+        image: c.imageUrl || c.image || '',
+        icon: resolveIcon(c.icon),
+        linkLabel: c.linkLabel || 'Learn More',
+        link: c.link || '/get-involved',
+      }))
+    : [];
+
+  const displayedCategories =
+    Array.isArray(storiesSec.filterCategories) && storiesSec.filterCategories.length > 0
+      ? storiesSec.filterCategories
+      : ['All'];
+
+  const displayedStoryItems = Array.isArray(storiesSec.cards)
+    ? storiesSec.cards.map((s, i) => ({
+        id: s.id || `story-${i}`,
+        category: s.category || '',
+        tag: s.tag || '',
+        title: s.title || '',
+        description: s.description || '',
+        image: s.imageUrl || s.image || '',
+        linkLabel: s.linkLabel || 'View Story',
+      }))
+    : [];
+
+  const filteredStories =
+    galleryFilter === 'All'
+      ? displayedStoryItems
+      : displayedStoryItems.filter(
+          (item) => item.category?.toLowerCase() === galleryFilter.toLowerCase()
+        );
+
+  useEffect(() => {
+    setActiveStoryIndex(0);
+  }, [galleryFilter]);
+
+  useEffect(() => {
+    if (isCarouselPaused || filteredStories.length <= 1) return;
+    const timer = setInterval(() => {
+      setStoryDirection(1);
+      setActiveStoryIndex((prev) => (prev + 1) % filteredStories.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isCarouselPaused, filteredStories.length]);
+
+  const rawQuotes =
+    impactConfig?.voicesSection?.quotes?.length > 0
+      ? impactConfig.voicesSection.quotes
+      : Array.isArray(impactConfig?.quotes)
+      ? impactConfig.quotes
+      : [];
+  const featuredQuote = rawQuotes[0] || null;
+
+  // Headline split for Orange/Gold accent phrase
+  const rawHeadline = hero.headline || '';
+  const highlightText = hero.highlightText || '';
   let headlinePart1 = rawHeadline;
   let headlinePart2 = '';
   let headlinePart3 = '';
@@ -167,1096 +621,774 @@ export default function Home() {
     headlinePart1 = rawHeadline.slice(0, idx);
     headlinePart2 = highlightText;
     headlinePart3 = rawHeadline.slice(idx + highlightText.length);
-  } else {
+  } else if (rawHeadline.includes(',')) {
     const commaIdx = rawHeadline.indexOf(',');
-    if (commaIdx !== -1) {
-      headlinePart1 = rawHeadline.slice(0, commaIdx + 1);
-      headlinePart2 = rawHeadline.slice(commaIdx + 1).trim();
-    }
+    headlinePart1 = rawHeadline.slice(0, commaIdx + 1);
+    headlinePart2 = rawHeadline.slice(commaIdx + 1).trim();
   }
 
-  // Section 3: Initiatives & Photo Strip
-  const displayedInitiatives =
-    homeConfig?.initiativesShowcase?.cards &&
-    homeConfig.initiativesShowcase.cards.length > 0
-      ? homeConfig.initiativesShowcase.cards.map((c, i) => ({
-          id: c.id || `init-${i}`,
-          badge: c.badge || 'Active Program',
-          title: c.title || '',
-          image:
-            c.imageUrl ||
-            c.image ||
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          bullets:
-            Array.isArray(c.bullets) && c.bullets.length > 0
-              ? c.bullets
-              : [],
-          linkLabel: c.linkLabel || 'Learn More',
-          link: c.link || '/initiatives',
-        }))
-      : [];
-
-  const displayedPhotoStrip =
-    homeConfig?.initiativesShowcase?.photoStrip &&
-    homeConfig.initiativesShowcase.photoStrip.length > 0
-      ? homeConfig.initiativesShowcase.photoStrip.map((img, i) => ({
-          id: `strip-${i}`,
-          image: img,
-          alt: `Field highlight photo ${i + 1}`,
-        }))
-      : [];
-
-  // Section 4: Core Values
-  const displayedCoreValues =
-    homeConfig?.coreValues?.cards && homeConfig.coreValues.cards.length > 0
-      ? homeConfig.coreValues.cards.map((v, i) => ({
-          id: v.id || `val-${i}`,
-          title: v.title || 'Core Commitment',
-          description: v.description || '',
-          linkLabel: v.linkLabel || 'Learn commitment',
-          icon: resolveIcon(v.icon),
-          link: v.link || '/initiatives',
-        }))
-      : [];
-
-  // Section 5: Get Involved Cards
-  const displayedHelpCards =
-    homeConfig?.getInvolvedSection?.cards &&
-    homeConfig.getInvolvedSection.cards.length > 0
-      ? homeConfig.getInvolvedSection.cards.map((c, i) => ({
-          id: c.id || `help-${i}`,
-          title: c.title || defaultHelpCards[i % defaultHelpCards.length]?.title || '',
-          description:
-            c.description ||
-            '',
-          image:
-            c.imageUrl ||
-            c.image ||
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-          icon: resolveIcon(c.icon),
-          linkLabel: c.linkLabel || 'Learn More',
-          link: c.link || '/get-involved',
-        }))
-      : [];
-
-  // Section 7: Categories and Stories
-  const displayedCategories =
-    homeConfig?.storiesSection?.filterCategories &&
-    homeConfig.storiesSection.filterCategories.length > 0
-      ? homeConfig.storiesSection.filterCategories
-      : ['All', 'Education', 'Inclusive Learning', 'Elderly Care', 'Cleanliness'];
-
-  const displayedStoryItems =
-    homeConfig?.storiesSection?.cards && homeConfig.storiesSection.cards.length > 0
-      ? homeConfig.storiesSection.cards.map((s, i) => ({
-          id: s.id || `story-${i}`,
-          category: s.category || 'Education',
-          tag: s.tag || 'Community Story',
-          title: s.title || defaultStoryItems[i % defaultStoryItems.length]?.title || '',
-          description:
-            s.description ||
-            '',
-          image:
-            s.imageUrl ||
-            s.image ||
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          linkLabel: s.linkLabel || 'View Story',
-        }))
-      : [];
-
-  const filteredStories =
-    galleryFilter === 'All'
-      ? displayedStoryItems
-      : displayedStoryItems.filter(
-          (item) => item.category?.toLowerCase() === galleryFilter.toLowerCase()
-        );
-
-  // =========================================================================
-  // SUB-SECTION RENDERERS (All 7 Sections + Highlights)
-  // =========================================================================
-
-  // 1. HERO SECTION (image_f26e06.jpg)
-  const renderHeroSection = () => {
-    const heroBadges =
-      homeConfig?.hero?.trustBadges && homeConfig.hero.trustBadges.length > 0
-        ? homeConfig.hero.trustBadges
-        : ['80G Compliant', 'Transparent Reporting', 'Community-First'];
-
-    return (
-      <section
-        key="sec-hero"
-        id="hero"
-        className="relative w-full min-h-[460px] sm:min-h-[500px] lg:min-h-[520px] flex items-center bg-gray-950 overflow-hidden"
-      >
-        <img
-          src={
-            homeConfig?.hero?.heroImage ||
-            homeConfig?.hero?.imageUrl ||
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600'
-          }
-          alt="Elder and child smiling warmly together, supported by ZINMATT Foundation"
-          loading="lazy"
-          className="absolute inset-0 w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] transition-transform duration-1000 scale-100"
-          onError={(e) => {
-            e.currentTarget.src =
-              'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
-          }}
-        />
-
-        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/85 via-50% to-black/30 lg:to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/25 pointer-events-none" />
-
-        <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20">
-          <Container>
-            <div className="max-w-3xl lg:max-w-[780px] space-y-4 sm:space-y-5">
-              {/* Small Accent Tag */}
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider select-none shadow-sm">
-                <span>{homeConfig?.hero?.accentTag || 'MAKING A DIFFERENCE TOGETHER'}</span>
-              </div>
-
-              {/* Bold Arial Hero H1 with Signature Brand Gradient Accent */}
-              <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.15] tracking-tight drop-shadow-md">
-                {headlinePart1 && <span className="block">{headlinePart1}</span>}
-                {headlinePart2 && (
-                  <span className="block mt-1 sm:mt-1.5 bg-gradient-to-r from-[#FB7336] via-[#FBA836] to-[#FCC241] bg-clip-text text-transparent">
-                    {headlinePart2}
-                  </span>
-                )}
-                {headlinePart3 && <span className="block mt-1">{headlinePart3}</span>}
-              </h1>
-
-              {/* Crisp Concise Subtext */}
-              <p className="font-sans text-white/90 text-sm sm:text-base lg:text-lg leading-relaxed max-w-xl font-normal drop-shadow-sm">
-                {homeConfig?.hero?.description ||
-                  homeConfig?.hero?.subheadline ||
-                  'Empowering children with education, supporting visually impaired youth, caring for elders, and building cleaner communities across India.'}
-              </p>
-
-              {/* Action Buttons Row */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-3.5 pt-1 w-full sm:w-auto">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  iconPosition="left"
-                  onClick={() => openDonateModal()}
-                  className="w-full sm:w-auto justify-center shadow-xl shadow-[#FB7336]/30 hover:shadow-2xl hover:scale-[1.02] transition-all cursor-pointer"
-                >
-                  {homeConfig?.hero?.primaryBtnLabel ||
-                    homeConfig?.hero?.primaryCtaLabel ||
-                    'Support Our Cause'}
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  icon={ArrowRight}
-                  iconPosition="right"
-                  className="w-full sm:w-auto justify-center bg-white/95 hover:bg-white text-[#242424] border-white/40 shadow-sm hover:scale-[1.02] transition-all backdrop-blur-sm"
-                  onClick={() => {
-                    document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                >
-                  {homeConfig?.hero?.secondaryBtnLabel ||
-                    homeConfig?.hero?.secondaryCtaLabel ||
-                    'Explore Our Mission'}
-                </Button>
-              </div>
-
-              {/* Overlapping 4-Avatar Supporter/Volunteer Cluster */}
-              <div className="flex items-center gap-3 pt-1 select-none">
-                <div className="flex items-center -space-x-2.5">
-                  <img
-                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
-                    alt="ZINMATT Supporter"
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
-                    }}
-                  />
-                  <img
-                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
-                    alt="ZINMATT Volunteer"
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
-                    }}
-                  />
-                  <img
-                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
-                    alt="ZINMATT Field Worker"
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
-                    }}
-                  />
-                  <img
-                    src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80"
-                    alt="ZINMATT Community Member"
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-white object-cover shadow-md ring-1 ring-black/10"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80';
-                    }}
-                  />
-                </div>
-                <div className="text-left">
-                  <div className="font-['Arial'] font-bold text-xs sm:text-sm text-white leading-tight">
-                    {homeConfig?.hero?.supportersTitle || '+2,500 Supporters & Volunteers'}
-                  </div>
-                  <div className="text-[11px] text-white/80 font-medium">
-                    {homeConfig?.hero?.supportersSubtitle || 'Standing with our grassroots mission'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Tight, Crisp Trust Line */}
-              <div className="pt-3 sm:pt-4 border-t border-white/20 flex flex-wrap items-center gap-y-2 gap-x-4 sm:gap-x-6 text-xs sm:text-sm text-white/90">
-                {heroBadges.map((badge, idx) => {
-                  const Icon = idx === 0 ? ShieldCheck : idx === 1 ? CheckCircle2 : Award;
-                  return (
-                    <div key={idx} className="flex items-center gap-2">
-                      <Icon className="w-4 h-4 text-[#FCC241] flex-shrink-0" />
-                      <span className="font-semibold text-white">{badge}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </Container>
-        </div>
-      </section>
-    );
-  };
-
-  // 2. ABOUT SECTION (image_f26e21.jpg)
-  const renderAboutSection = () => {
-    const archImages =
-      homeConfig?.aboutPreview?.archImages && homeConfig.aboutPreview.archImages.length > 0
-        ? homeConfig.aboutPreview.archImages
-        : [
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-            'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200',
-            'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          ];
-
-    return (
-      <section key="sec-about" id="about" className="w-full py-6 sm:py-8 lg:py-8 bg-[#FFFFFF]">
-        <Container>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-            {/* Left Column: 3 Vertical Staggered Pill-Rounded Photo Capsules */}
-            <div className="lg:col-span-6 flex flex-col items-center justify-center">
-              <div className="relative w-full max-w-sm sm:max-w-md mx-auto py-2 sm:py-4">
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none -z-0">
-                  <div className="w-56 sm:w-72 h-56 sm:h-72 rounded-full bg-[#FFF0E8] blur-2xl opacity-70" />
-                </div>
-
-                <div className="relative z-10 grid grid-cols-3 gap-2.5 sm:gap-4 items-center w-full">
-                  {/* Pill 1 */}
-                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-gray-100 group">
-                    <img
-                      src={
-                        archImages[0] ||
-                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200'
-                      }
-                      alt="Children learning happily in supported classroom"
-                      loading="lazy"
-                      className="w-full h-full object-cover object-center"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                      }}
-                    />
-                  </div>
-
-                  {/* Pill 2 */}
-                  <div className="h-52 sm:h-72 md:h-80 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-xl bg-gray-100 -mt-2 sm:-mt-4 group">
-                    <img
-                      src={
-                        archImages[1] ||
-                        'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200'
-                      }
-                      alt="Volunteer assisting a child with specialized learning tools"
-                      loading="lazy"
-                      className="w-full h-full object-cover object-center"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          'https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                      }}
-                    />
-                  </div>
-
-                  {/* Pill 3 */}
-                  <div className="h-44 sm:h-64 md:h-72 rounded-full overflow-hidden border-2 sm:border-4 border-white shadow-md bg-gray-100 mt-2 sm:mt-4 group">
-                    <img
-                      src={
-                        archImages[2] ||
-                        'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200'
-                      }
-                      alt="Healthcare and empathetic support for elderly citizens"
-                      loading="lazy"
-                      className="w-full h-full object-cover object-center"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          'https://images.unsplash.com/photo-1581579438747-1dc8d17bbce4?auto=format&fit=crop&w=800&q=80';
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 sm:mt-6 z-10 w-full text-center">
-                <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-[#FFF0E8] border border-[#FB7336]/30 text-[#FB7336] text-[11px] sm:text-xs font-bold shadow-sm select-none max-w-full">
-                  <span className="truncate">
-                    {homeConfig?.aboutPreview?.operationsBadge ||
-                      'Direct Grassroots Field Operations • 12+ States'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Editorial Typography & Action Row */}
-            <div className="lg:col-span-6 space-y-5 sm:space-y-6">
-              <div className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#FB7336] select-none">
-                {homeConfig?.aboutPreview?.accentTag || 'ABOUT ZINMATT FOUNDATION'}
-              </div>
-
-              <h2 className="font-['Arial',_Helvetica,_sans-serif] text-[#242424] font-bold text-3xl sm:text-[36px] lg:text-[40px] leading-tight tracking-tight">
-                {homeConfig?.aboutPreview?.heading ||
-                  'Creating Opportunities. Spreading Hope. Building a Better Society.'}
-              </h2>
-
-              <div className="space-y-4 text-base sm:text-[17px] text-[#666666] leading-relaxed">
-                <p>
-                  {homeConfig?.aboutPreview?.paragraph1 ||
-                    homeConfig?.aboutPreview?.descriptionParagraph1 ||
-                    'ZINMATT Foundation was born out of a relentless belief that sustainable change begins at the grassroots level. By working directly with underserved communities, we dismantle barriers to free education for out-of-school children, deliver specialized tactile learning tools and audio libraries for visually impaired youth, restore dignity to neglected elders through doorstep healthcare, and lead civic cleanliness drives for thriving neighborhoods.'}
-                </p>
-                <p>
-                  {homeConfig?.aboutPreview?.paragraph2 ||
-                    homeConfig?.aboutPreview?.descriptionParagraph2 ||
-                    'Every initiative is built on radical financial transparency, community empowerment, and direct field action ensuring measurable, lasting transformation for thousands of families across India.'}
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-6 pt-2 sm:pt-3 w-full">
-                <Link to="/about" className="w-full sm:w-auto">
-                  <Button
-                    variant="primary"
-                    size="md"
-                    icon={ArrowRight}
-                    iconPosition="right"
-                    className="w-full sm:w-auto justify-center shadow-md shadow-[#FB7336]/20 hover:shadow-lg"
-                  >
-                    {homeConfig?.aboutPreview?.ctaLabel || 'Learn More About Us'}
-                  </Button>
-                </Link>
-
-                <a
-                  href={`tel:${(homeConfig?.aboutPreview?.phoneNumber || '+911145678900').replace(/[^0-9+]/g, '')}`}
-                  className="inline-flex items-center justify-center sm:justify-start gap-3.5 group text-left transition-transform hover:translate-x-0.5"
-                >
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#FFF0E8] text-[#FB7336] flex items-center justify-center transition-all duration-300 group-hover:bg-[#FB7336] group-hover:text-white flex-shrink-0 shadow-sm">
-                    <PhoneCall className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-xs text-[#666666] font-medium leading-none">
-                      {homeConfig?.aboutPreview?.phoneLabel || 'Call Us:'}
-                    </div>
-                    <div className="font-['Arial'] font-bold text-base text-[#242424] mt-1.5 group-hover:text-[#FB7336] transition-colors leading-none">
-                      {homeConfig?.aboutPreview?.phoneNumber || '+91 (011) 4567-8900'}
-                    </div>
-                  </div>
-                </a>
-              </div>
-            </div>
-          </div>
-        </Container>
-      </section>
-    );
-  };
-
-  // 3. INITIATIVES SECTION (image_f26e25.jpg)
-  const renderInitiativesSection = () => (
-    <section
-      key="sec-initiatives"
-      id="initiatives"
-      className="w-full py-6 sm:py-8 lg:py-8 bg-[#FFFFFF] overflow-x-hidden"
-    >
-      <Container>
-        <div className="text-center max-w-2xl mx-auto mb-4 sm:mb-5">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFF0E8] border border-[#FB7336]/20 text-[#FB7336] text-xs font-bold uppercase tracking-wider mb-2.5 select-none">
-            {homeConfig?.initiativesShowcase?.pillTag || 'OUR INITIATIVES'}
-          </div>
-          <h2 className="font-['Arial',_Helvetica,_sans-serif] text-[#242424] font-bold text-3xl sm:text-[38px] leading-tight">
-            {homeConfig?.initiativesShowcase?.heading || 'What We Do'}
-          </h2>
-          <p className="text-[#666666] text-sm sm:text-base mt-2">
-            {homeConfig?.initiativesShowcase?.subheading ||
-              'Four core pillars of hope, scaled for measurable impact across underserved communities in India.'}
-          </p>
-        </div>
-
-        {/* MOBILE VIEW */}
-        <MobileCarousel
-          items={displayedInitiatives}
-          renderItem={(item) => (
-            <div className="w-full rounded-2xl bg-[#FFFFFF] border border-[#EEEEEE] overflow-hidden shadow-sm flex flex-col justify-between h-full">
-              <div>
-                <div className="relative h-48 w-full overflow-hidden bg-gray-100">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                    }}
-                  />
-                  {item.badge && (
-                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE]">
-                      {item.badge}
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-4 space-y-3">
-                  <h3 className="font-['Arial',_Helvetica,_sans-serif] text-lg font-bold text-[#242424] leading-snug">
-                    {item.title}
-                  </h3>
-
-                  <ul className="space-y-2 text-xs sm:text-[13px] text-[#666666]">
-                    {item.bullets.map((bullet, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#FB7336] mt-1.5 flex-shrink-0" />
-                        <span className="leading-snug">{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="p-4 pt-0">
-                <Link to={item.link} className="block w-full">
-                  <Button
-                    variant="primary"
-                    size="md"
-                    icon={ArrowRight}
-                    iconPosition="right"
-                    className="w-full justify-center rounded-xl shadow-md shadow-[#FB7336]/20 font-bold text-sm"
-                  >
-                    {item.linkLabel || 'Learn More'}
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          )}
-        />
-
-        {/* DESKTOP VIEW */}
-        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {displayedInitiatives.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group"
-            >
-              <div>
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                    }}
-                  />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-[#242424] text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm border border-[#EEEEEE]">
-                    {item.badge}
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 space-y-3">
-                  <h3 className="font-['Arial',_Helvetica,_sans-serif] text-lg font-bold text-[#242424] leading-snug">
-                    {item.title}
-                  </h3>
-
-                  <ul className="space-y-1.5 text-xs sm:text-[13px] text-[#666666]">
-                    {item.bullets.map((bullet, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#FB7336] mt-1.5 flex-shrink-0" />
-                        <span>{bullet}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 pt-0">
-                <Link
-                  to={item.link}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FB7336] group-hover:text-[#242424] transition-colors"
-                >
-                  <span>{item.linkLabel || 'Learn More'}</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* 5-Photo Strip (image_f26e25.jpg bottom) */}
-        <div className="overflow-x-hidden w-full mt-4 sm:mt-5">
-          <MobileCarousel
-            items={displayedPhotoStrip}
-            renderItem={(photo) => (
-              <div className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm bg-gray-100">
-                <img
-                  src={photo.image}
-                  alt={photo.alt}
-                  loading="lazy"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.src =
-                      'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                  }}
-                />
-              </div>
-            )}
-          />
-
-          <div className="hidden md:grid md:grid-cols-5 gap-3">
-            {displayedPhotoStrip.map((photo) => (
-              <div
-                key={photo.id}
-                className="rounded-xl overflow-hidden aspect-[4/3] w-full border border-[#EEEEEE] shadow-sm hover:shadow-md transition-all duration-300 group bg-gray-100"
-              >
-                <img
-                  src={photo.image}
-                  alt={photo.alt}
-                  loading="lazy"
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  onError={(e) => {
-                    e.currentTarget.src =
-                      'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      </Container>
-    </section>
-  );
-
-  // 4. CORE VALUES SECTION (image_f26e3f.jpg top)
-  const renderPillarsSection = () => (
-    <section
-      key="sec-pillars"
-      className="w-full py-6 sm:py-8 lg:py-8 bg-[#FFF9F5] border-y border-[#EEEEEE] overflow-x-hidden"
-    >
-      <Container>
-        <SectionHeader
-          tag={homeConfig?.coreValues?.sectionTag || 'CORE COMMITMENTS'}
-          title={homeConfig?.coreValues?.heading || 'Our Core Values'}
-          subtitle={
-            homeConfig?.coreValues?.subheading ||
-            'Four meaningful commitments. One vision of an equitable and compassionate society.'
-          }
-          align="center"
-          className="mb-4 sm:mb-5"
-        />
-
-        <MobileCarousel
-          items={displayedCoreValues}
-          renderItem={(val) => (
-            <Card
-              surface="white"
-              className="w-full p-5 sm:p-6 flex flex-col justify-between group shadow-sm rounded-2xl h-full"
-            >
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-full bg-[#FFF0E8] border border-[#FB7336]/25 flex items-center justify-center text-[#FB7336] transition-transform duration-300 group-hover:scale-110">
-                  <val.icon className="w-6 h-6 text-[#FB7336]" />
-                </div>
-
-                <h3 className="font-['Arial',_Helvetica,_sans-serif] text-lg font-bold text-[#242424] leading-snug">
-                  {val.title}
-                </h3>
-
-                <p className="text-xs sm:text-sm text-[#666666] leading-relaxed">
-                  {val.description}
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-[#EEEEEE] mt-5">
-                <Link
-                  to={val.link}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FB7336] group-hover:text-[#242424] transition-colors"
-                >
-                  <span>{val.linkLabel || 'Learn commitment'}</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </div>
-            </Card>
-          )}
-        />
-
-        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {displayedCoreValues.map((val) => (
-            <Card
-              key={val.id}
-              surface="white"
-              className="p-5 sm:p-6 flex flex-col justify-between group h-full shadow-sm hover:shadow-xl transition-all duration-300 rounded-2xl"
-            >
-              <div className="space-y-4">
-                <div className="w-12 h-12 rounded-full bg-[#FFF0E8] border border-[#FB7336]/25 flex items-center justify-center text-[#FB7336] transition-transform duration-300 group-hover:scale-110">
-                  <val.icon className="w-6 h-6 text-[#FB7336]" />
-                </div>
-
-                <h3 className="font-['Arial',_Helvetica,_sans-serif] text-lg font-bold text-[#242424] leading-snug">
-                  {val.title}
-                </h3>
-
-                <p className="text-xs sm:text-sm text-[#666666] leading-relaxed">
-                  {val.description}
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-[#EEEEEE] mt-5">
-                <Link
-                  to={val.link}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FB7336] group-hover:text-[#242424] transition-colors"
-                >
-                  <span>{val.linkLabel || 'Learn commitment'}</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </Container>
-    </section>
-  );
-
-  // 5. BE A PART OF THE CHANGE / GET INVOLVED (image_f26e3f.jpg bottom)
-  const renderHelpSection = () => (
-    <section
-      key="sec-help"
-      id="get-involved"
-      className="w-full py-6 sm:py-8 lg:py-8 bg-[#FFFFFF] overflow-x-hidden"
-    >
-      <Container>
-        <SectionHeader
-          tag={homeConfig?.getInvolvedSection?.pillTag || 'GET INVOLVED'}
-          title={homeConfig?.getInvolvedSection?.heading || 'Be a Part of the Change.'}
-          subtitle={
-            homeConfig?.getInvolvedSection?.subheading ||
-            'From volunteering your time to making a direct gift of education, there are so many ways to empower our community and leave an imprint on real lives.'
-          }
-          align="center"
-          className="mb-4 sm:mb-5"
-        />
-
-        <MobileCarousel
-          items={displayedHelpCards}
-          className="mb-4 sm:mb-5"
-          renderItem={(card) => (
-            <div className="relative rounded-2xl overflow-hidden min-h-[320px] shadow-md group flex flex-col justify-between p-5 border border-[#EEEEEE] bg-gray-900 w-full h-full">
-              <img
-                src={card.image}
-                alt={card.title}
-                loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                onError={(e) => {
-                  e.currentTarget.src =
-                    'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20 pointer-events-none" />
-
-              <div className="relative z-10 self-end">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-md">
-                  <card.icon className="w-4 h-4 sm:w-5 sm:h-5 text-[#242424]" />
-                </div>
-              </div>
-
-              <div className="relative z-10 space-y-1.5">
-                <h3 className="font-['Arial',_Helvetica,_sans-serif] text-base sm:text-lg font-bold text-white leading-snug">
-                  {card.title}
-                </h3>
-                <p className="text-xs text-white/90 leading-relaxed line-clamp-3">
-                  {card.description}
-                </p>
-                <div className="pt-1.5">
-                  <Link
-                    to={card.link}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FCC241] group-hover:text-white transition-colors"
-                  >
-                    <span>{card.linkLabel || 'Learn More'}</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          )}
-        />
-
-        <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 mb-4 sm:mb-5">
-          {displayedHelpCards.map((card) => (
-            <div
-              key={card.id}
-              className="relative rounded-2xl overflow-hidden min-h-[300px] sm:min-h-[340px] shadow-md group flex flex-col justify-between p-5 border border-[#EEEEEE] bg-gray-900"
-            >
-              <img
-                src={card.image}
-                alt={card.title}
-                loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                onError={(e) => {
-                  e.currentTarget.src =
-                    'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20 pointer-events-none" />
-
-              <div className="relative z-10 self-end">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-md">
-                  <card.icon className="w-4 h-4 sm:w-5 sm:h-5 text-[#242424]" />
-                </div>
-              </div>
-
-              <div className="relative z-10 space-y-1.5">
-                <h3 className="font-['Arial',_Helvetica,_sans-serif] text-base sm:text-lg font-bold text-white leading-snug">
-                  {card.title}
-                </h3>
-                <p className="text-xs text-white/90 leading-relaxed line-clamp-3">
-                  {card.description}
-                </p>
-                <div className="pt-1.5">
-                  <Link
-                    to={card.link}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FCC241] group-hover:text-white transition-colors"
-                  >
-                    <span>{card.linkLabel || 'Learn More'}</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 w-full">
-          <Link to="/get-involved" className="w-full sm:w-auto">
-            <Button variant="primary" size="lg" iconPosition="left" className="w-full sm:w-auto justify-center">
-              Join As A Volunteer
-            </Button>
-          </Link>
-          <Button
-            variant="secondary"
-            size="lg"
-            icon={ArrowRight}
-            iconPosition="right"
-            onClick={() => openDonateModal({ frequency: 'monthly' })}
-            className="w-full sm:w-auto justify-center cursor-pointer"
-          >
-            Give Monthly Support
-          </Button>
-        </div>
-      </Container>
-    </section>
-  );
-
-  // 6. ORANGE GRADIENT TRUST STRIP (image_f26e5b.jpg top)
-  const renderTrustStripSection = () => {
-    const headline =
-      homeConfig?.trustStrip?.headline ||
-      homeConfig?.ctaHeadline ||
-      'Every Contribution Can Change a Life Today.';
-    const subheadline =
-      homeConfig?.trustStrip?.subheadline ||
-      'Your generous donation directly funds free schooling and digital kits for underprivileged children, assistive Braille materials for visually impaired youth, nutritious daily meals and medical care for isolated elders, and cleaner green communities across India.';
-    const buttonText =
-      homeConfig?.trustStrip?.buttonText || homeConfig?.ctaButtonText || 'Start Donate';
-    const highlights =
-      homeConfig?.trustStrip?.trustStripHighlights &&
-      homeConfig.trustStrip.trustStripHighlights.length > 0
-        ? homeConfig.trustStrip.trustStripHighlights
-        : [
-            '80G Tax Exemption Available',
-            '100% Direct Grassroots Impact',
-            'Transparent Audited Reporting',
-          ];
-
-    return (
-      <section
-        key="sec-trust-strip"
-        className="relative w-full py-5 sm:py-12 lg:py-16 bg-gradient-to-r from-[#FB7336] via-[#FBA036] to-[#FCC241] overflow-hidden text-center shadow-inner"
-      >
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-white/15 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-white/20 blur-3xl pointer-events-none" />
-
-        <Container>
-          <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6 relative z-10 px-2 sm:px-4">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md border border-white/35 text-white text-xs sm:text-sm font-bold uppercase tracking-wider select-none shadow-sm">
-              <span>SUPPORT OUR GRASSROOTS MISSION</span>
-            </div>
-
-            <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-3xl sm:text-4xl lg:text-[46px] xl:text-[50px] text-white leading-snug sm:leading-[1.3] lg:leading-[1.35] tracking-tight drop-shadow-md">
-              {headline}
-            </h2>
-
-            <p className="font-sans text-white/95 text-base sm:text-lg lg:text-xl max-w-3xl mx-auto leading-relaxed font-medium drop-shadow-sm">
-              {subheadline}
-            </p>
-
-            <div className="pt-2 sm:pt-3">
-              <Button
-                variant="white"
-                size="lg"
-                icon={ArrowRight}
-                iconPosition="right"
-                onClick={() => openDonateModal()}
-                className="w-full sm:w-auto justify-center px-9 py-4 text-base sm:text-lg font-bold shadow-xl hover:shadow-xl transition-all duration-300 rounded-xl cursor-pointer"
-              >
-                {buttonText}
-              </Button>
-            </div>
-
-            <div className="pt-3 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs sm:text-sm text-white/90 font-medium select-none">
-              {highlights.map((hl, idx) => (
-                <React.Fragment key={idx}>
-                  {idx > 0 && <span className="hidden sm:inline text-white/40">•</span>}
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-white" />
-                    <span>{hl}</span>
-                  </span>
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-        </Container>
-      </section>
-    );
-  };
-
-  // 7. STORIES & GALLERY HIGHLIGHTS SECTION (image_f26e5b.jpg bottom)
-  const renderStoriesSection = () => (
-    <section
-      key="sec-stories"
-      id="gallery"
-      className="w-full py-6 sm:py-8 lg:py-8 bg-[#FFF9F5] border-t border-[#EEEEEE] overflow-x-hidden"
-    >
-      <Container>
-        <SectionHeader
-          tag={homeConfig?.storiesSection?.pillTag || 'STORIES & COMMUNITY'}
-          title={homeConfig?.storiesSection?.heading || 'Moments of Impact & Community'}
-          subtitle={
-            homeConfig?.storiesSection?.subheading ||
-            'Glimpses from the field across education, child care, elderly support, and cleanup drives.'
-          }
-          align="center"
-          className="mb-3 sm:mb-4"
-        />
-
-        <div className="w-full overflow-x-auto no-scrollbar pb-1 mb-4 sm:mb-5">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-max mx-auto sm:justify-center px-1">
-            {displayedCategories.map((cat) => {
-              const isActive = galleryFilter === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={(e) => {
-                    setGalleryFilter(cat);
-                    e.currentTarget.scrollIntoView({
-                      behavior: 'smooth',
-                      block: 'nearest',
-                      inline: 'center',
-                    });
-                  }}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap flex-shrink-0 transition-all duration-300 focus:outline-none cursor-pointer ${
-                    isActive
-                      ? 'bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] shadow-[0_2px_10px_rgba(251,115,54,0.25)] scale-[1.02]'
-                      : 'bg-white border border-[#EEEEEE] text-[#666666] hover:bg-[#FFF0E8] hover:text-[#FB7336] hover:border-[#FB7336]/30 shadow-sm'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <MobileCarousel
-          items={filteredStories.slice(0, 5)}
-          resetKey={galleryFilter}
-          renderItem={(item) => (
-            <div className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm flex flex-col group w-full h-full justify-between">
-              <div>
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                    }}
-                  />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm">
-                    {item.tag}
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 space-y-2">
-                  <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base sm:text-lg text-[#242424] leading-snug line-clamp-2">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-[#666666] leading-relaxed mt-1.5 line-clamp-3">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 pt-0 border-t border-[#EEEEEE] mt-3 flex items-center justify-between text-xs font-bold text-[#FB7336] group-hover:text-[#242424] transition-colors">
-                <Link to="/gallery" className="inline-flex items-center gap-1.5">
-                  <span>{item.linkLabel || 'View Story'}</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </div>
-            </div>
-          )}
-        />
-
-        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
-          {filteredStories.slice(0, 5).map((item) => (
-            <div
-              key={item.id}
-              className="rounded-2xl border border-[#EEEEEE] bg-white overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group justify-between"
-            >
-              <div>
-                <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-gray-100">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                    }}
-                  />
-                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-md text-[11px] font-bold text-[#FB7336] border border-[#EEEEEE] shadow-sm">
-                    {item.tag}
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 space-y-2 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base sm:text-lg text-[#242424] leading-snug line-clamp-2">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs text-[#666666] leading-relaxed mt-1.5 line-clamp-3">
-                      {item.description}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5 pt-0 border-t border-[#EEEEEE] mt-3 flex items-center justify-between text-xs font-bold text-[#FB7336] group-hover:text-[#242424] transition-colors">
-                <Link to="/gallery" className="inline-flex items-center gap-1.5">
-                  <span>{item.linkLabel || 'View Story'}</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Container>
-    </section>
-  );
-
-  // Optional Highlight Strip (Impact Metrics)
-  const renderImpactSection = () => (
-    <section key="sec-impact" className="w-full py-4 sm:py-5 lg:py-5 bg-[#FFF0E8] border-y border-[#FB7336]/20">
-      <Container>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {highlightMetrics.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center gap-4 bg-white/80 backdrop-blur-sm rounded-2xl p-4 sm:p-5 border border-[#EEEEEE] shadow-sm hover:bg-white transition-all duration-300"
-            >
-              <GradientIconBox icon={item.icon} size="md" className="flex-shrink-0" />
-              <div className="min-w-0 flex-1">
-                <div className="font-['Arial',_Helvetica,_sans-serif] font-bold text-2xl sm:text-3xl text-[#242424] leading-tight">
-                  {item.metric}
-                </div>
-                <div className="font-['Arial'] font-bold text-sm text-[#242424] mt-0.5 truncate">
-                  {item.label}
-                </div>
-                <p className="text-xs text-[#666666] mt-0.5 leading-snug">
-                  {item.description}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Container>
-    </section>
-  );
-
-  const renderSectionById = (id) => {
-    switch (id) {
-      case 'hero':
-        return renderHeroSection();
-      case 'about':
-        return renderAboutSection();
-      case 'initiatives':
-        return renderInitiativesSection();
-      case 'pillars':
-        return renderPillarsSection();
-      case 'get_involved':
-        return renderHelpSection();
-      case 'help':
-        return (
-          <React.Fragment key="sec-help-fragment">
-            {renderHelpSection()}
-            {!orderToRender.includes('trust_strip') && renderTrustStripSection()}
-          </React.Fragment>
-        );
-      case 'trust_strip':
-        return renderTrustStripSection();
-      case 'impact':
-        return renderImpactSection();
-      case 'stories':
-        return renderStoriesSection();
-      default:
-        return null;
-    }
-  };
+  const bannerSrc = hero.heroImage || hero.imageUrl || hero.bannerImage || hero.image || '';
+  const archImages = Array.isArray(about.archImages) ? about.archImages.filter(Boolean) : [];
+
+  const cardPalettes = [
+    { bg: 'bg-[#FF9514]', isDarkText: false },
+    { bg: 'bg-[#FFF2D6]', isDarkText: true },
+    { bg: 'bg-[#FFE4C4]', isDarkText: true },
+    { bg: 'bg-[#F8F4EC]', isDarkText: true },
+  ];
+
+  // Center-focus 3 cards indices
+  const storyCount = filteredStories.length;
+  const visibleTriplet =
+    storyCount === 0
+      ? []
+      : storyCount === 1
+      ? [{ item: filteredStories[0], pos: 'center', idx: 0 }]
+      : storyCount === 2
+      ? [
+          { item: filteredStories[activeStoryIndex % 2], pos: 'center', idx: activeStoryIndex % 2 },
+          { item: filteredStories[(activeStoryIndex + 1) % 2], pos: 'right', idx: (activeStoryIndex + 1) % 2 },
+        ]
+      : [
+          {
+            item: filteredStories[(activeStoryIndex - 1 + storyCount) % storyCount],
+            pos: 'left',
+            idx: (activeStoryIndex - 1 + storyCount) % storyCount,
+          },
+          {
+            item: filteredStories[activeStoryIndex % storyCount],
+            pos: 'center',
+            idx: activeStoryIndex % storyCount,
+          },
+          {
+            item: filteredStories[(activeStoryIndex + 1) % storyCount],
+            pos: 'right',
+            idx: (activeStoryIndex + 1) % storyCount,
+          },
+        ];
+
+  const bentoImages =
+    photoStrip.length > 0
+      ? photoStrip
+      : [...archImages, ...displayedHelpCards.map((c) => c.image)].filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] flex flex-col font-sans antialiased text-[#666666] selection:bg-[#FFF0E8] selection:text-[#FB7336] overflow-x-hidden w-full">
-      {/* 1. Navbar */}
+    <div className="min-h-screen bg-[#FFF9F5] flex flex-col font-['Inter',_sans-serif] text-[#242424] antialiased overflow-x-clip w-full">
       <Navbar />
 
-      <main className="flex-1 w-full overflow-x-hidden">
-        {orderToRender.map((secId) => {
-          if (!isSectionVisible(secId)) return null;
-          return <React.Fragment key={secId}>{renderSectionById(secId)}</React.Fragment>;
-        })}
+      <main className="flex-grow w-full">
+        {isLoading ? (
+          <div className="w-full">
+            <div className="w-full min-h-[85vh] bg-[#2A221E] animate-pulse" />
+            <Container className="-mt-16 relative z-20 pb-16">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="h-32 rounded-2xl bg-white border border-[#EEEEEE] animate-pulse shadow-md" />
+                ))}
+              </div>
+            </Container>
+          </div>
+        ) : (
+          <>
+            {/* =================================================================
+                1. FULL-BLEED EDITORIAL HERO BANNER
+                ================================================================= */}
+            {isSectionVisible('hero') && (
+              <HeroBannerSection
+                hero={hero}
+                rawHeadline={rawHeadline}
+                headlinePart1={headlinePart1}
+                headlinePart2={headlinePart2}
+                headlinePart3={headlinePart3}
+                bannerSrc={bannerSrc}
+                openDonateModal={openDonateModal}
+                onScrollToAbout={scrollToAbout}
+              />
+            )}
+
+            {/* =================================================================
+                2. OVERLAPPING 3-CARD IMPACT STAT STRIP
+                ================================================================= */}
+            {impactMetrics.length > 0 && (
+              <section className="-mt-16 relative z-20 px-4 sm:px-6 pb-8">
+                <Container size="default">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                    {impactMetrics.slice(0, 3).map((stat, idx) => {
+                      const cardThemes = [
+                        {
+                          wrap: 'bg-[#FB7336] text-white border-[#FB7336]',
+                          title: 'text-white',
+                          sub: 'text-white/90',
+                          iconWrap: 'bg-white/20 text-white',
+                        },
+                        {
+                          wrap: 'bg-[#FFEAD0] text-[#242424] border-[#FB7336]/20',
+                          title: 'text-[#242424]',
+                          sub: 'text-[#555555]',
+                          iconWrap: 'bg-[#FB7336]/15 text-[#FB7336]',
+                        },
+                        {
+                          wrap: 'bg-[#EAF4E2] text-[#242424] border-emerald-200/70',
+                          title: 'text-[#242424]',
+                          sub: 'text-[#555555]',
+                          iconWrap: 'bg-emerald-700/10 text-emerald-700',
+                        },
+                      ];
+                      const theme = cardThemes[idx % cardThemes.length];
+                      const IconComp = stat.icon || Heart;
+
+                      return (
+                        <motion.div
+                          key={stat.id || idx}
+                          initial={{ opacity: 0, y: 24 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true, amount: 0.25 }}
+                          transition={{ duration: 0.55, delay: idx * 0.08, ease: SMOOTH_EASE }}
+                          whileHover={{ y: -4 }}
+                          className={`rounded-2xl shadow-lg border p-6 sm:p-7 flex items-center gap-4 transition-shadow hover:shadow-xl ${theme.wrap}`}
+                        >
+                          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${theme.iconWrap}`}>
+                            <IconComp className="w-6 h-6" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className={`font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold leading-none ${theme.title}`}>
+                              <AnimatedCount value={stat.metric} />
+                            </div>
+                            <div className={`text-sm font-bold mt-1.5 truncate ${theme.title}`}>
+                              {stat.label}
+                            </div>
+                            {stat.description && (
+                              <p className={`text-xs mt-0.5 line-clamp-1 ${theme.sub}`}>
+                                {stat.description}
+                              </p>
+                            )}
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </Container>
+              </section>
+            )}
+
+            {/* =================================================================
+                3. "THE CHALLENGE / ABOUT" SPLIT EDITORIAL CARD
+                ================================================================= */}
+            {isSectionVisible('about') && (about.heading || about.paragraph1) && (
+              <section id="about" className="pt-8 sm:pt-10 pb-6 sm:pb-8 bg-[#FFF9F5]">
+                <Container size="default">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                    className="text-center max-w-4xl mx-auto mb-6 sm:mb-8 space-y-2.5"
+                  >
+                    {about.accentTag && (
+                      <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFEAD0] border border-[#FB7336]/25 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
+                        <span>{about.accentTag}</span>
+                      </div>
+                    )}
+
+                    {about.heading && (
+                      <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424] leading-tight">
+                        {about.heading.split('.')[0]}
+                        {about.heading.includes('.') && (
+                          <>
+                            .{' '}
+                            <span className="text-[#FB7336] italic">
+                              {about.heading.slice(about.heading.indexOf('.') + 1).trim()}
+                            </span>
+                          </>
+                        )}
+                      </h2>
+                    )}
+
+                    {about.operationsBadge && (
+                      <p className="text-sm sm:text-base text-[#666666] font-medium">
+                        {about.operationsBadge}
+                      </p>
+                    )}
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                    className="w-full rounded-3xl overflow-hidden shadow-lg border border-[#EEEEEE] bg-white grid grid-cols-1 lg:grid-cols-12"
+                  >
+                    {/* Left Photo */}
+                    <div className="lg:col-span-6 relative h-[280px] sm:h-[340px] lg:h-auto lg:min-h-[415px] bg-[#FFEAD0]/40 overflow-hidden group">
+                      {archImages[0] ? (
+                        <img
+                          src={archImages[0]}
+                          alt={about.heading || 'About ZINMATT Foundation'}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <HeartHandshake className="w-14 h-14 text-[#FB7336]/40" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right Editorial White Surface */}
+                    <div className="lg:col-span-6 p-7 sm:p-10 lg:p-11 flex flex-col justify-center space-y-4">
+                      {about.heading && (
+                        <h3 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold text-[#FB7336] leading-snug">
+                          {about.heading}
+                        </h3>
+                      )}
+
+                      <div className="space-y-4 text-sm sm:text-base text-[#555555] leading-relaxed">
+                        {(about.paragraph1 || about.descriptionParagraph1) && (
+                          <p>{about.paragraph1 || about.descriptionParagraph1}</p>
+                        )}
+                        {(about.paragraph2 || about.descriptionParagraph2) && (
+                          <p className="italic text-[#242424]/85 font-medium">
+                            {about.paragraph2 || about.descriptionParagraph2}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="pt-2 flex flex-wrap items-center gap-5">
+                        {about.ctaLabel && (
+                          <Link
+                            to="/about"
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] font-bold text-sm shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
+                          >
+                            <span>{about.ctaLabel}</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </Link>
+                        )}
+
+                        {about.phoneNumber && (
+                          <a
+                            href={`tel:${about.phoneNumber.replace(/[^0-9+]/g, '')}`}
+                            className="inline-flex items-center gap-3 group"
+                          >
+                            <div className="w-10 h-10 rounded-full bg-[#FFF0E8] text-[#FB7336] flex items-center justify-center group-hover:bg-[#FB7336] group-hover:text-white transition-colors">
+                              <PhoneCall className="w-4 h-4" />
+                            </div>
+                            <div className="text-left">
+                              {about.phoneLabel && (
+                                <div className="text-[11px] text-[#666666]">{about.phoneLabel}</div>
+                              )}
+                              <div className="font-bold text-sm text-[#242424] group-hover:text-[#FB7336] transition-colors">
+                                {about.phoneNumber}
+                              </div>
+                            </div>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                </Container>
+              </section>
+            )}
+
+            {/* =================================================================
+                4. "WHAT WE DO" — STICKY STACKING PROGRAM CARDS
+                ================================================================= */}
+            {isSectionVisible('initiatives') && displayedInitiatives.length > 0 && (
+              <InitiativesStackSection
+                initiativesSec={initiativesSec}
+                displayedInitiatives={displayedInitiatives}
+                cardPalettes={cardPalettes}
+              />
+            )}
+
+            {/* =================================================================
+                5. "EVERY NUMBER IS A STORY" — SPLIT IMPACT SECTION
+                ================================================================= */}
+            {(isSectionVisible('pillars') || impactMetrics.length > 0) && (
+              <section className="relative py-14 sm:py-20 bg-[#FAF6EE] overflow-x-clip border-y border-[#EEEEEE]">
+                {/* Organic Corner Accents */}
+                <svg
+                  className="pointer-events-none absolute top-0 right-0 w-64 h-64 text-[#FB7336]/10"
+                  viewBox="0 0 200 200"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M200,0 L200,140 C150,130 110,95 90,50 C78,22 65,10 40,0 Z" />
+                </svg>
+                <svg
+                  className="pointer-events-none absolute bottom-0 left-0 w-64 h-64 text-[#FCC241]/15"
+                  viewBox="0 0 200 200"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M0,200 L0,60 C50,70 90,105 110,150 C122,178 135,190 160,200 Z" />
+                </svg>
+
+                <Container size="default" className="relative z-10">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+                    {/* Left Large Field Photo */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 14 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.08 }}
+                      transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                      className="lg:col-span-6"
+                    >
+                      <div className="relative rounded-3xl overflow-hidden shadow-xl border border-white bg-[#FFEAD0]/40 aspect-[4/3] group">
+                        {(archImages[1] || bentoImages[0] || displayedInitiatives[0]?.image) && (
+                          <img
+                            src={archImages[1] || bentoImages[0] || displayedInitiatives[0]?.image}
+                            alt={coreValuesSec.heading || 'ZINMATT Foundation Impact'}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                        )}
+                        {homeConfig?.impactStrip?.bannerText && (
+                          <div className="absolute bottom-4 left-4 right-4 sm:right-auto bg-white/95 backdrop-blur-md px-4 py-2 rounded-xl border border-black/5 shadow-md text-xs font-bold text-[#242424] flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#FB7336] shrink-0" />
+                            <span>{homeConfig.impactStrip.bannerText}</span>
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+
+                    {/* Right Narrative + 2x2 Animated Count-Up Metrics */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 14 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.08 }}
+                      transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                      className="lg:col-span-6 space-y-6"
+                    >
+                      {coreValuesSec.sectionTag && (
+                        <span className="inline-block px-3.5 py-1 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
+                          {coreValuesSec.sectionTag}
+                        </span>
+                      )}
+
+                      {coreValuesSec.heading && (
+                        <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl font-bold text-[#242424] leading-tight">
+                          {coreValuesSec.heading.split(',')[0]}
+                          {coreValuesSec.heading.includes(',') && (
+                            <>
+                              ,{' '}
+                              <span className="text-[#FB7336] italic">
+                                {coreValuesSec.heading.slice(coreValuesSec.heading.indexOf(',') + 1).trim()}
+                              </span>
+                            </>
+                          )}
+                        </h2>
+                      )}
+
+                      {coreValuesSec.subheading && (
+                        <p className="text-sm sm:text-base text-[#555555] leading-relaxed">
+                          {coreValuesSec.subheading}
+                        </p>
+                      )}
+
+                      {impactMetrics.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                          {impactMetrics.slice(0, 4).map((m, idx) => (
+                            <motion.div
+                              key={m.id || idx}
+                              whileHover={{ y: -4 }}
+                              className="p-5 rounded-2xl bg-white border border-[#EEEEEE] shadow-sm hover:shadow-md transition-all"
+                            >
+                              <div className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold text-[#FB7336]">
+                                <AnimatedCount value={m.metric} />
+                              </div>
+                              <div className="font-bold text-sm text-[#242424] mt-1">{m.label}</div>
+                              {m.description && (
+                                <p className="text-xs text-[#666666] mt-1 line-clamp-2">{m.description}</p>
+                              )}
+                            </motion.div>
+                          ))}
+                        </div>
+                      )}
+
+                      {displayedCoreValues.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                          {displayedCoreValues.map((val) => {
+                            const IconC = val.icon;
+                            return (
+                              <Link
+                                key={val.id}
+                                to={val.link}
+                                className="flex items-center gap-2.5 p-3 rounded-xl bg-white/80 hover:bg-white border border-[#EEEEEE] text-xs font-semibold text-[#242424] hover:text-[#FB7336] transition-colors"
+                              >
+                                <IconC className="w-4 h-4 text-[#FB7336] shrink-0" />
+                                <span className="truncate">{val.title}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </motion.div>
+                  </div>
+                </Container>
+              </section>
+            )}
+
+            {/* =================================================================
+                6. "STORIES & COMMUNITY" — 3-CARD CENTER-FOCUS CAROUSEL
+                ================================================================= */}
+            {isSectionVisible('stories') && displayedStoryItems.length > 0 && (
+              <section
+                id="stories"
+                className="py-14 sm:py-20 bg-[#FFF9F5] overflow-x-clip"
+                onMouseEnter={() => setIsCarouselPaused(true)}
+                onMouseLeave={() => setIsCarouselPaused(false)}
+              >
+                <Container size="default">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.6, ease: SMOOTH_EASE }}
+                    className="text-center max-w-2xl mx-auto mb-8 space-y-3"
+                  >
+                    {storiesSec.pillTag && (
+                      <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFEAD0] border border-[#FB7336]/25 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
+                        <span>{storiesSec.pillTag}</span>
+                      </div>
+                    )}
+                    {storiesSec.heading && (
+                      <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl font-bold text-[#242424]">
+                        {storiesSec.heading}
+                      </h2>
+                    )}
+                    {storiesSec.subheading && (
+                      <p className="text-sm sm:text-base text-[#666666]">{storiesSec.subheading}</p>
+                    )}
+                  </motion.div>
+
+                  {/* Filter Pills */}
+                  {displayedCategories.length > 1 && (
+                    <div className="flex items-center justify-center flex-wrap gap-2 mb-10">
+                      {displayedCategories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setGalleryFilter(cat)}
+                          className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                            galleryFilter === cat
+                              ? 'bg-[#242424] text-white shadow-sm'
+                              : 'bg-white text-[#666666] border border-[#EEEEEE] hover:border-[#FB7336]/40 hover:text-[#FB7336]'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* 3-Card Center-Focus Showcase */}
+                  <div className="relative flex items-center justify-center gap-4">
+                    {storyCount > 1 && (
+                      <button
+                        type="button"
+                        aria-label="Previous story"
+                        onClick={() => {
+                          setStoryDirection(-1);
+                          setActiveStoryIndex((prev) => (prev - 1 + storyCount) % storyCount);
+                        }}
+                        className="flex w-10 h-10 rounded-full bg-white border border-[#EEEEEE] shadow-md items-center justify-center text-[#242424] hover:text-[#FB7336] hover:border-[#FB7336]/40 transition-colors cursor-pointer shrink-0 z-20"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-center w-full max-w-6xl mx-auto py-2">
+                      {visibleTriplet.map(({ item, pos, idx }) => {
+                        const isCenter = pos === 'center';
+                        return (
+                          <div
+                            key={pos}
+                            onClick={() => {
+                              if (!isCenter) {
+                                setStoryDirection(pos === 'right' ? 1 : -1);
+                                setActiveStoryIndex(idx);
+                              }
+                            }}
+                            className={`rounded-3xl overflow-hidden bg-white border border-[#EEEEEE] transition-all duration-300 ${
+                              isCenter
+                                ? 'md:scale-[1.04] opacity-100 shadow-2xl z-10 ring-2 ring-[#FB7336]/20'
+                                : 'md:scale-95 opacity-55 shadow-sm cursor-pointer hover:opacity-80 hidden md:block'
+                            }`}
+                          >
+                            <motion.div
+                              key={item.id}
+                              initial={{ opacity: 0.35, x: storyDirection * 18 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ duration: 0.28, ease: SMOOTH_EASE }}
+                              className="will-change-transform transform-gpu"
+                            >
+                              <div className="relative h-56 sm:h-64 overflow-hidden bg-gray-100">
+                                {item.image && (
+                                  <img
+                                    src={item.image}
+                                    alt={item.title}
+                                    loading="eager"
+                                    decoding="async"
+                                    className="w-full h-full object-cover"
+                                  />
+                                )}
+                                {item.tag && (
+                                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-[#FB7336] text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                                    {item.tag}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="p-5 sm:p-6 space-y-2 min-h-[120px]">
+                                <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424] line-clamp-1">
+                                  {item.title}
+                                </h3>
+                                <p className="text-xs sm:text-sm text-[#666666] line-clamp-2 leading-relaxed">
+                                  {item.description}
+                                </p>
+                              </div>
+                            </motion.div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {storyCount > 1 && (
+                      <button
+                        type="button"
+                        aria-label="Next story"
+                        onClick={() => {
+                          setStoryDirection(1);
+                          setActiveStoryIndex((prev) => (prev + 1) % storyCount);
+                        }}
+                        className="flex w-10 h-10 rounded-full bg-white border border-[#EEEEEE] shadow-md items-center justify-center text-[#242424] hover:text-[#FB7336] hover:border-[#FB7336]/40 transition-colors cursor-pointer shrink-0 z-20"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Pill CTA Button */}
+                  <div className="mt-10 text-center">
+                    <Link
+                      to="/gallery"
+                      className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#242424] text-white font-bold text-sm shadow-md hover:bg-[#FB7336] transition-colors"
+                    >
+                      <span>Explore All Stories &amp; Gallery</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                </Container>
+              </section>
+            )}
+
+            {/* =================================================================
+                7. MINIMALIST CENTERED QUOTE SECTION
+                ================================================================= */}
+            {featuredQuote && featuredQuote.quote && (
+              <section className="py-16 sm:py-20 bg-white border-y border-[#EEEEEE]">
+                <Container size="default">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                    className="max-w-3xl mx-auto text-center space-y-5"
+                  >
+                    <div className="w-14 h-14 mx-auto rounded-full bg-[#FFF0E8] border border-[#FB7336]/20 flex items-center justify-center text-[#FB7336]">
+                      <Quote className="w-6 h-6" />
+                    </div>
+
+                    <blockquote className="font-['Arial',_Helvetica,_sans-serif] italic text-xl sm:text-2xl lg:text-3xl font-bold text-[#242424] leading-snug">
+                      &ldquo;{String(featuredQuote.quote || '').replace(/^["“]+|["”]+$/g, '')}&rdquo;
+                    </blockquote>
+
+                    <div className="text-sm sm:text-base font-bold text-[#FB7336]">
+                      &mdash; {featuredQuote.name}
+                      {featuredQuote.role && (
+                        <span className="font-normal text-[#666666]">, {featuredQuote.role}</span>
+                      )}
+                    </div>
+                  </motion.div>
+                </Container>
+              </section>
+            )}
+
+            {/* =================================================================
+                8. ASYMMETRIC BENTO PHOTO & DONATION GRID
+                ================================================================= */}
+            {(bentoImages.length > 0 || trustStrip.headline) && (
+              <section className="py-14 sm:py-20 bg-[#FFF9F5]">
+                <Container size="default">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+                    {/* Left Tall Portrait Card */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 14 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.08 }}
+                      transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                      className="lg:col-span-6 relative rounded-3xl overflow-hidden min-h-[380px] sm:min-h-[480px] shadow-lg bg-[#242424] group"
+                    >
+                      {bentoImages[0] && (
+                        <img
+                          src={bentoImages[0]}
+                          alt="Be the reason someone smiles"
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                      <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10">
+                        <h3 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-4xl font-bold text-white leading-tight">
+                          Be the Reason{' '}
+                          <span className="text-[#FCC241] italic">Someone Smiles.</span>
+                        </h3>
+                        {getInvolvedSec.subheading && (
+                          <p className="text-sm text-gray-200 mt-2 max-w-md">
+                            {getInvolvedSec.subheading}
+                          </p>
+                        )}
+                      </div>
+                    </motion.div>
+
+                    {/* Right Column: Top 2 Square Photos + Bottom Orange CTA Card */}
+                    <div className="lg:col-span-6 flex flex-col gap-5 sm:gap-6">
+                      <div className="grid grid-cols-2 gap-4 sm:gap-6">
+                        {[bentoImages[1], bentoImages[2]].map((imgUrl, idx) => (
+                          <motion.div
+                            key={`bento-sq-${idx}`}
+                            initial={{ opacity: 0, y: 14 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true, amount: 0.08 }}
+                            transition={{ duration: 0.45, delay: idx * 0.06, ease: SMOOTH_EASE }}
+                            className="relative aspect-square rounded-3xl overflow-hidden shadow-md bg-[#FFEAD0]/50 group"
+                          >
+                            {imgUrl ? (
+                              <img
+                                src={imgUrl}
+                                alt={`Field highlight ${idx + 2}`}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Heart className="w-8 h-8 text-[#FB7336]/40" />
+                              </div>
+                            )}
+                          </motion.div>
+                        ))}
+                      </div>
+
+                      {/* Bottom Vibrant Orange CTA Card */}
+                      <motion.div
+                        initial={{ opacity: 0, y: 14 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.08 }}
+                        transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                        className="flex-1 rounded-3xl bg-[#FB7336] text-white p-7 sm:p-8 shadow-lg flex flex-col justify-between gap-5"
+                      >
+                        <div className="space-y-2">
+                          {impactMetrics[0] && (
+                            <div className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl font-bold text-[#FFEAD0]">
+                              <AnimatedCount value={impactMetrics[0].metric} />{' '}
+                              <span className="text-base font-semibold text-white/90">
+                                {impactMetrics[0].label}
+                              </span>
+                            </div>
+                          )}
+                          <h3 className="font-['Arial',_Helvetica,_sans-serif] text-xl sm:text-2xl font-bold text-white leading-snug">
+                            {trustStrip.headline || homeConfig?.ctaHeadline || 'Every Contribution Can Change a Life Today.'}
+                          </h3>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openDonateModal()}
+                          className="w-full py-3.5 px-6 rounded-full bg-white text-[#242424] font-bold text-sm sm:text-base shadow-md hover:bg-[#FFF9F5] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <span>{trustStrip.buttonText || homeConfig?.ctaButtonText || 'Donate Now'}</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </motion.div>
+                    </div>
+                  </div>
+                </Container>
+              </section>
+            )}
+
+            {/* =================================================================
+                9. FULL-WIDTH BOTTOM MOVEMENT BANNER
+                ================================================================= */}
+            {(isSectionVisible('trust_strip') || isSectionVisible('get_involved')) && (
+              <section className="relative py-16 sm:py-20 lg:py-24 bg-gradient-to-r from-[#FB7336] via-[#FF8C3B] to-[#FCC241] text-white overflow-hidden">
+                {/* Subtle White Corner Accents */}
+                <svg
+                  className="pointer-events-none absolute top-0 left-0 w-56 h-56 text-white/15"
+                  viewBox="0 0 200 200"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M0,0 L160,0 C130,30 95,60 65,105 C40,145 20,175 0,190 Z" />
+                </svg>
+                <svg
+                  className="pointer-events-none absolute bottom-0 right-0 w-56 h-56 text-white/15"
+                  viewBox="0 0 200 200"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M200,200 L40,200 C70,170 105,140 135,95 C160,55 180,25 200,10 Z" />
+                </svg>
+
+                <Container size="default" className="relative z-10 text-center">
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.08 }}
+                    transition={{ duration: 0.5, ease: SMOOTH_EASE }}
+                    className="max-w-3xl mx-auto space-y-5"
+                  >
+                    <span className="inline-block px-4 py-1.5 rounded-full bg-[#242424] text-white text-xs font-bold uppercase tracking-wider shadow-sm">
+                      {getInvolvedSec.pillTag || 'JOIN THE MOVEMENT'}
+                    </span>
+
+                    <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight">
+                      {getInvolvedSec.heading || trustStrip.headline || 'Make a Difference Today'}
+                    </h2>
+
+                    {(trustStrip.subheadline || getInvolvedSec.subheading) && (
+                      <p className="text-sm sm:text-base lg:text-lg text-white/95 max-w-2xl mx-auto leading-relaxed">
+                        {trustStrip.subheadline || getInvolvedSec.subheading}
+                      </p>
+                    )}
+
+                    <div className="pt-3 flex flex-wrap items-center justify-center gap-4">
+                      <Link
+                        to="/get-involved"
+                        className="px-7 py-3.5 rounded-full bg-[#242424] text-white font-bold text-sm sm:text-base shadow-lg hover:bg-black transition-all"
+                      >
+                        {getInvolvedSec.primaryBtnLabel || 'Volunteer with ZINMATT'}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => openDonateModal()}
+                        className="px-7 py-3.5 rounded-full bg-white text-[#242424] font-bold text-sm sm:text-base shadow-lg hover:bg-[#FFF9F5] transition-all inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>{trustStrip.buttonText || 'Donate Now'}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </motion.div>
+                </Container>
+              </section>
+            )}
+          </>
+        )}
       </main>
 
-      {/* Footer */}
-      <div id="contact" className="w-full">
-        <Footer />
-      </div>
+      <Footer />
     </div>
   );
 }

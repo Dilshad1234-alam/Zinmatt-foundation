@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import Lenis from 'lenis';
+import {
+  motion,
+  AnimatePresence,
+  useInView,
+} from 'framer-motion';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import Container from '../components/ui/Container';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import GradientIconBox from '../components/ui/GradientIconBox';
-import SectionHeader from '../components/ui/SectionHeader';
-import MobileCardCarousel from '../components/ui/MobileCardCarousel';
+import BannerImage from '../components/ui/BannerImage';
 import api from '../lib/api';
 import {
   Heart,
@@ -21,18 +23,17 @@ import {
   ArrowRight,
   CheckCircle2,
   Quote,
+  TrendingUp,
+  BookOpen,
+  Users,
+  ShieldCheck,
+  ChevronLeft,
+  ChevronRight,
+  BarChart3,
 } from 'lucide-react';
 
-/**
- * Our Impact Page for ZINMATT Foundation
- * Matches exact reference layout:
- * 1. Full-Width Dark Banner + 4-Item Horizontal Strip (#FFF0E8)
- * 2. How Our Mission Translates Into Action — 2x2 Photo Cards (#FFFFFF)
- * 3. Why This Mission Matters — 3 Testimonial Cards (#FFF9F5)
- * 4. Honest Reporting. Real Community Participation. (#FFFFFF)
- * 5. Final Call to Action Banner (#FB7336 -> #FCC241) & Footer
- */
-// Helper icon map for dynamic impact icons
+const SMOOTH_EASE = [0.22, 1, 0.36, 1];
+
 const IMPACT_ICON_MAP = {
   GraduationCap,
   Eye,
@@ -43,37 +44,139 @@ const IMPACT_ICON_MAP = {
   HeartPulse,
   Award,
   CheckCircle2,
+  TrendingUp,
+  BookOpen,
+  Users,
+  ShieldCheck,
 };
 
-const DEFAULT_SUMMARY_STRIP = [
-  {
-    id: 'strip-1',
-    icon: GraduationCap,
-    title: 'Children Supported',
-    subtitle: 'Expanding access to education for all children.',
-  },
-  {
-    id: 'strip-2',
-    icon: Eye,
-    title: 'Educational Resources Distributed',
-    subtitle: 'Books, learning kits & accessible aids.',
-  },
-  {
-    id: 'strip-3',
-    icon: HeartHandshake,
-    title: 'Elderly People Reached',
-    subtitle: 'Dignity, companionship & community care.',
-  },
-  {
-    id: 'strip-4',
-    icon: Leaf,
-    title: 'Cleanliness Drives Conducted',
-    subtitle: 'Cleaner, greener local neighborhoods.',
-  },
-];
+function parseMetricDisplay(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return { countToken: '', remainder: '' };
+  const match = text.match(/^([^\d]*[\d,]+\+?)\s*(.*)$/);
+  if (match) {
+    return {
+      countToken: match[1].trim(),
+      remainder: match[2].trim(),
+    };
+  }
+  return { countToken: text, remainder: '' };
+}
+
+function getInitials(name = '') {
+  return String(name || 'ZM')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function AnimatedCount({ value, animate = true }) {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: true, amount: 0.35 });
+  const raw = String(value || '0');
+  const match = raw.match(/^([^\d]*)([\d,]+)(.*)$/);
+  const prefix = match ? match[1] : '';
+  const targetNum = match ? parseInt(match[2].replace(/,/g, ''), 10) : 0;
+  const suffix = match ? match[3] : '';
+  const [displayNum, setDisplayNum] = useState(animate ? 0 : targetNum);
+
+  useEffect(() => {
+    if (!animate) {
+      setDisplayNum(targetNum);
+      return;
+    }
+    if (!isInView || !targetNum) return;
+    let rafId;
+    const duration = 1150;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const elapsed = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      setDisplayNum(Math.round(targetNum * eased));
+      if (elapsed < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [isInView, targetNum, animate]);
+
+  if (!match || !targetNum) {
+    return <span ref={ref}>{raw}</span>;
+  }
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {prefix}
+      {displayNum.toLocaleString('en-IN')}
+      {suffix}
+    </span>
+  );
+}
+
+function VoiceAvatar({ src, name, sizeClass = 'w-14 h-14' }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={`${sizeClass} rounded-2xl object-cover border border-[#FB7336]/25 shrink-0`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`${sizeClass} rounded-2xl bg-[#FFEAD0] text-[#FB7336] font-bold text-sm flex items-center justify-center shrink-0`}
+    >
+      {getInitials(name)}
+    </div>
+  );
+}
 
 export default function OurImpact() {
   const [impactConfig, setImpactConfig] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedActionIdx, setSelectedActionIdx] = useState(0);
+  const [activeVoiceIdx, setActiveVoiceIdx] = useState(0);
+
+  // Smooth scrolling via Lenis
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.5,
+    });
+
+    let rafId;
+    function raf(time) {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    }
+    rafId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -85,361 +188,844 @@ export default function OurImpact() {
         }
       })
       .catch((err) => {
-        console.warn('Failed to load impact-config:', err.message);
+        console.warn('[OurImpact] Failed to load impact-config:', err.message);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
       });
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Compute dynamic summaryStrip from MongoDB impactConfig if available
-  const summaryStrip =
-    impactConfig?.counters && impactConfig.counters.length > 0
-      ? impactConfig.counters
-          .filter((c) => c.visible !== false && c.enabled !== false)
-          .map((item, idx) => ({
+  const isCommitmentsMode =
+    impactConfig?.displayMode === 'goals' ||
+    impactConfig?.displayMode === 'commitments' ||
+    impactConfig?.reportingControls?.showCommitments === true ||
+    impactConfig?.reportingControls?.showCommitmentsInstead === true;
+
+  const enableCountUp = impactConfig?.reportingControls?.countUpAnimation !== false;
+
+  const countersList = Array.isArray(impactConfig?.counters)
+    ? impactConfig.counters
+        .filter((c) => c.visible !== false && c.enabled !== false)
+        .map((item, idx) => {
+          const metricString = isCommitmentsMode
+            ? item.goal || item.goalLabel || item.value || ''
+            : item.value || '';
+          const parsed = parseMetricDisplay(metricString);
+          return {
             id: item.id || `counter-${idx}`,
             icon: IMPACT_ICON_MAP[item.icon] || GraduationCap,
             title: item.title || item.label || 'Impact Metric',
-            subtitle: item.subtitle || (item.value ? `${item.value} verified` : ''),
-          }))
-      : DEFAULT_SUMMARY_STRIP;
+            countToken: parsed.countToken || metricString,
+            unitText: parsed.remainder,
+            subtitle: item.subtitle || '',
+            goalLabel: item.goalLabel || (item.goal ? `Goal: ${item.goal}` : ''),
+            progress: Math.min(Math.max(Number(item.progress ?? item.percent ?? 0), 0), 100),
+          };
+        })
+    : [];
 
-  // Dynamic Action Cards from MongoDB
-  const actionCards =
-    Array.isArray(impactConfig?.actionCards) && impactConfig.actionCards.length > 0
-      ? impactConfig.actionCards.map((card, idx) => ({
-          id: card.id || `action-${idx}`,
-          title: card.title || 'Grassroots Initiative',
-          description: card.description || '',
-          icon: IMPACT_ICON_MAP[card.icon] || GraduationCap,
-          image: card.image || card.imageUrl || 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          fallbackImage: card.fallbackImage || 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-          link: card.link || '/initiatives',
-        }))
+  const missionAction = impactConfig?.missionAction || {};
+  const rawActionCards =
+    missionAction?.cards !== undefined
+      ? missionAction.cards
+      : Array.isArray(impactConfig?.actionCards)
+      ? impactConfig.actionCards
       : [];
 
-  const testimonials =
-    impactConfig?.quotes && impactConfig.quotes.length > 0
-      ? impactConfig.quotes.map((q, idx) => ({
-          id: q.id || `quote-${idx}`,
-          quote: q.quote || '',
-          name: q.name || 'Community Member',
-          role: q.role || 'Volunteer & Supporter',
-          image:
-            q.avatar ||
-            q.avatarUrl ||
-            'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
-          fallbackImage:
-            'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
-        }))
+  const actionCards = Array.isArray(rawActionCards)
+    ? rawActionCards.map((card, idx) => ({
+        id: card.id || `action-${idx}`,
+        title: card.title || '',
+        description: card.description || '',
+        icon: IMPACT_ICON_MAP[card.icon] || GraduationCap,
+        image: card.image || card.imageUrl || '',
+        linkLabel: card.linkLabel || 'Learn More',
+        link: card.link || '/initiatives',
+      }))
+    : [];
+
+  const voicesSection = impactConfig?.voicesSection || {};
+  const rawQuotes =
+    voicesSection?.quotes !== undefined
+      ? voicesSection.quotes
+      : Array.isArray(impactConfig?.quotes)
+      ? impactConfig.quotes
       : [];
+
+  const testimonials = Array.isArray(rawQuotes)
+    ? rawQuotes.map((q, idx) => ({
+        id: q.id || `quote-${idx}`,
+        quote: String(q.quote || '').replace(/^"|"$/g, ''),
+        name: q.name || '',
+        role: q.role || '',
+        image: q.avatar || q.avatarUrl || '',
+      }))
+    : [];
+
+  const hero = impactConfig?.hero || {};
+  const transparencySection = impactConfig?.transparencySection || {};
+  const transparencyBullets = Array.isArray(transparencySection?.bullets)
+    ? transparencySection.bullets.filter(Boolean)
+    : [];
+  const bottomCta = impactConfig?.bottomCta || {};
+  const resolvedHeroBanner = hero.bannerImage || '';
+
+  const activeActionCard = actionCards[selectedActionIdx] || actionCards[0] || null;
+  const activeVoice = testimonials[activeVoiceIdx] || testimonials[0] || null;
+
+  // Auto-rotate Community Voice spotlight cleanly every 6 seconds
+  useEffect(() => {
+    if (testimonials.length <= 1) return;
+    const timer = setInterval(() => {
+      setActiveVoiceIdx((prev) => (prev + 1) % testimonials.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [testimonials.length]);
+
+  const headlineParts = String(hero.headline || '').split(',');
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] flex flex-col font-['Inter',_sans-serif] text-[#242424] antialiased overflow-x-hidden w-full">
-      {/* 1. Global Navigation */}
+    <div className="min-h-screen flex flex-col bg-white text-[#242424] font-['Inter',_sans-serif] overflow-x-clip">
       <Navbar />
 
-      <main className="flex-grow overflow-x-hidden w-full">
-        {/* =========================================================================
-            SECTION 1: Full-Width Vibrant Hero Banner + 4-Item Horizontal Strip
-            ========================================================================= */}
-        <section className="relative w-full min-h-[560px] sm:min-h-[600px] lg:min-h-[650px] flex items-center overflow-hidden bg-[#1E1E1E]">
-          {/* Background Photograph - Clear, Vibrant, and Prominently Visible */}
-          <div className="absolute inset-0 z-0">
-            <img
-              src={impactConfig?.hero?.bannerImage || "https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600"}
-              alt={impactConfig?.hero?.alt || "Community impact background"}
-              className="w-full h-full object-cover object-[85%_30%] sm:object-[85%_25%] lg:object-[90%_25%] brightness-95 saturate-105"
-              onError={(e) => {
-                e.currentTarget.src =
-                  'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-              }}
-            />
-            {/* Subtle light scrim - no heavy black blur */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/60" />
-          </div>
-
-          {/* Banner Content - Matched to Home Hero Height */}
-          <div className="relative z-10 w-full py-12 sm:py-16 lg:py-20 flex flex-col justify-center text-center text-white px-4 sm:px-6">
-            <Container size="default">
-              {/* Bold Arial H1 */}
-              <h1 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-5xl lg:text-[52px] leading-[1.2] tracking-tight mb-4 max-w-4xl mx-auto drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
-                {impactConfig?.hero?.headline || 'Creating Meaningful, Lasting Change.'}
-              </h1>
-
-              {/* Concise Inter Subtitle */}
-              <p className="font-['Inter',_sans-serif] text-white text-base sm:text-lg lg:text-xl max-w-3xl mx-auto leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] font-medium">
-                {impactConfig?.hero?.subheadline || 'Every step we take is guided by honesty, compassion, and a firm commitment to uplifting lives across education, inclusive care, elderly welfare, and environmental cleanliness.'}
-              </p>
-            </Container>
-          </div>
-        </section>
-
-        {/* --- Full-Width #FFF0E8 Horizontal 4-Item Summary Strip --- */}
-        <section className="bg-[#FFF0E8] border-b border-[#FB7336]/20 mt-3 py-4 sm:py-5">
-          <Container size="default">
-            <MobileCardCarousel
-              items={summaryStrip}
-              desktopGridClassName="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 items-start w-full"
-              renderItem={(item) => {
-                const IconComponent = item.icon;
-                return (
-                  <div key={item.id} className="flex items-start gap-3.5 bg-white md:bg-transparent p-4 md:p-0 rounded-2xl border border-[#FB7336]/15 md:border-0 shadow-xs md:shadow-none h-full">
-                    <GradientIconBox icon={IconComponent} size="sm" className="mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="font-['Arial',_Helvetica,_sans-serif] text-[#242424] font-bold text-base leading-snug mb-1">
-                        {item.title}
-                      </h3>
-                      <p className="font-['Inter',_sans-serif] text-[#666666] text-xs sm:text-sm leading-relaxed">
-                        {item.subtitle}
-                      </p>
-                    </div>
-                  </div>
-                );
-              }}
-            />
-          </Container>
-        </section>
-
-        {/* =========================================================================
-            SECTION 2: How Our Mission Translates Into Action — 4 Cards in Line 1 & Line 2 (#FFFFFF)
-            ========================================================================= */}
-        <section className="pt-5 sm:pt-6 pb-4 sm:pb-5 bg-[#FFFFFF] border-b border-[#EEEEEE]/70">
-          <Container size="default">
-            <SectionHeader
-              tag="WORKING ON THE GROUND"
-              title="How Our Mission Translates Into Action"
-              subtitle="Our foundational, grassroots actions dedicated to making immediate positive impacts on society."
-              align="center"
-              className="mb-4 sm:mb-5"
-            />
-
-            {/* 4x2 Grid (4 Cards per Line on Desktop) */}
-            <MobileCardCarousel
-              items={actionCards}
-              desktopGridClassName="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 max-w-[1760px] mx-auto w-full"
-              renderItem={(card) => (
-                <Card
-                  key={card.id}
-                  surface="white"
-                  padding="none"
-                  className="overflow-hidden flex flex-col group border border-[#EEEEEE] hover:border-[#FB7336]/30 transition-all duration-300 shadow-sm hover:shadow-md h-full"
+      <main className="flex-1 overflow-x-clip">
+        {/* ================================================================
+            1. BRIGHT EDITORIAL REPORT SPLIT HERO (#FFF9F5)
+           ================================================================ */}
+        <section className="bg-[#FFF9F5] py-14 sm:py-18 lg:py-22 border-b border-[#FFEAD0]">
+          <Container>
+            {isLoading ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center animate-pulse">
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="h-7 w-44 rounded-full bg-[#FFEAD0]" />
+                  <div className="h-12 w-full rounded-xl bg-[#FFEAD0]/70" />
+                  <div className="h-20 w-5/6 rounded-xl bg-[#FFEAD0]/50" />
+                </div>
+                <div className="lg:col-span-6 h-[360px] rounded-3xl bg-[#FFEAD0]/70" />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+                {/* Left Report Narrative */}
+                <motion.div
+                  initial="hidden"
+                  animate="visible"
+                  variants={{
+                    hidden: {},
+                    visible: { transition: { staggerChildren: 0.09 } },
+                  }}
+                  className="lg:col-span-6 space-y-6 text-left"
                 >
-                  {/* Card Top Image */}
-                  <div className="relative w-full h-44 sm:h-48 md:h-52 overflow-hidden bg-[#FFF9F5]">
-                    <img
-                      src={card.image}
-                      alt={card.alt || card.title || 'ZINMATT impact program'}
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.src = card.fallbackImage;
+                  {hero.accentTag && (
+                    <motion.div
+                      variants={{
+                        hidden: { opacity: 0, y: 16 },
+                        visible: {
+                          opacity: 1,
+                          y: 0,
+                          transition: { duration: 0.5, ease: SMOOTH_EASE },
+                        },
                       }}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </div>
-
-                  {/* Card Content */}
-                  <div className="p-4 sm:p-5 flex flex-col flex-grow items-start">
-                    <GradientIconBox icon={card.icon} size="md" className="mb-3" />
-                    <h3 className="font-['Arial',_Helvetica,_sans-serif] text-[#242424] font-bold text-base sm:text-lg leading-snug mb-2">
-                      {card.title}
-                    </h3>
-                    <p className="font-['Inter',_sans-serif] text-[#666666] text-xs sm:text-sm leading-relaxed mb-4 flex-grow">
-                      {card.description}
-                    </p>
-                    <Link
-                      to={card.link}
-                      className="inline-flex items-center gap-1.5 font-bold text-xs sm:text-sm text-[#FB7336] hover:text-[#242424] transition-colors duration-200 mt-auto"
                     >
-                      <span>Learn More</span>
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                    </Link>
+                      <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFEAD0] border border-[#FB7336]/20 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        <span>{hero.accentTag}</span>
+                      </span>
+                    </motion.div>
+                  )}
+
+                  {hero.headline && (
+                    <motion.h1
+                      variants={{
+                        hidden: { opacity: 0, y: 20 },
+                        visible: {
+                          opacity: 1,
+                          y: 0,
+                          transition: { duration: 0.6, ease: SMOOTH_EASE },
+                        },
+                      }}
+                      className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-5xl lg:text-[50px] font-bold leading-[1.12] tracking-tight text-[#242424]"
+                    >
+                      {headlineParts.length > 1 ? (
+                        <>
+                          {headlineParts[0]},
+                          <span className="block text-[#FB7336] italic mt-1">
+                            {headlineParts.slice(1).join(',')}
+                          </span>
+                        </>
+                      ) : (
+                        hero.headline
+                      )}
+                    </motion.h1>
+                  )}
+
+                  {hero.subheadline && (
+                    <motion.p
+                      variants={{
+                        hidden: { opacity: 0, y: 18 },
+                        visible: {
+                          opacity: 1,
+                          y: 0,
+                          transition: { duration: 0.55, ease: SMOOTH_EASE },
+                        },
+                      }}
+                      className="text-base sm:text-lg text-[#242424]/75 leading-relaxed max-w-xl"
+                    >
+                      {hero.subheadline}
+                    </motion.p>
+                  )}
+
+                  {/* Quick Report Summary Chips */}
+                  <motion.div
+                    variants={{
+                      hidden: { opacity: 0, y: 16 },
+                      visible: {
+                        opacity: 1,
+                        y: 0,
+                        transition: { duration: 0.5, ease: SMOOTH_EASE },
+                      },
+                    }}
+                    className="flex flex-wrap items-center gap-3 pt-1"
+                  >
+                    <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#FFEAD0] text-xs font-bold text-[#242424] shadow-xs">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span>
+                        {isCommitmentsMode ? 'Annual Target Mode' : 'Verified Ground Data'}
+                      </span>
+                    </span>
+
+                    <a
+                      href="#impact-ledger"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document.getElementById('impact-ledger')?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#242424] hover:bg-black text-white text-xs font-bold transition-colors group"
+                    >
+                      <span>View Impact Ledger</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#FCC241] transition-transform group-hover:translate-x-1" />
+                    </a>
+                  </motion.div>
+                </motion.div>
+
+                {/* Right Editorial Photograph Frame */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.97 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.7, ease: SMOOTH_EASE }}
+                  className="lg:col-span-6 relative"
+                >
+                  <div className="relative rounded-3xl overflow-hidden aspect-[4/3] shadow-2xl border-4 border-white bg-[#242424]">
+                    {resolvedHeroBanner && (
+                      <BannerImage
+                        src={resolvedHeroBanner}
+                        alt={hero.alt || 'ZINMATT Foundation Impact'}
+                        skeletonClassName="bg-[#242424]"
+                        className="w-full h-full object-cover object-center"
+                      />
+                    )}
+                    <div
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"
+                      aria-hidden="true"
+                    />
+                    {transparencySection.imageBadge && (
+                      <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-3">
+                        <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-[#242424] shadow-md">
+                          <ShieldCheck className="w-4 h-4 text-[#FB7336]" />
+                          <span>{transparencySection.imageBadge}</span>
+                        </span>
+                      </div>
+                    )}
                   </div>
-                </Card>
-              )}
-            />
+                </motion.div>
+              </div>
+            )}
           </Container>
         </section>
 
-        {/* =========================================================================
-            SECTION 3: Why This Mission Matters — Community Voices (#FFF9F5)
-            ========================================================================= */}
-        {impactConfig?.reportingControls?.showCommunityVoices !== false && (
-          <section className="pt-4 sm:pt-5 pb-4 sm:pb-5 bg-[#FFF9F5] border-b border-[#EEEEEE]/70">
-            <Container size="default">
-              <SectionHeader
-                tag="VOICES FROM THE FIELD"
-                title="Why This Mission Matters"
-                subtitle="Real perspectives from grassroots educators, volunteers, and the families whose lives are touched every day."
-                align="center"
-                className="mb-4 sm:mb-5"
-              />
+        {/* ================================================================
+            2. DEEP CHARCOAL IMPACT LEDGER SCORECARDS (#242424)
+           ================================================================ */}
+        <section id="impact-ledger" className="bg-[#242424] py-16 md:py-20 text-white scroll-mt-16">
+          <Container className="space-y-10">
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 border-b border-white/10 pb-6">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-[#FCC241]">
+                  LIVE PROGRESS TRACKER
+                </span>
+                <h2 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold text-white mt-1">
+                  Verified Impact Metrics &amp; Goal Progress
+                </h2>
+              </div>
+              <span className="text-xs text-gray-400 font-medium">
+                {isCommitmentsMode ? 'Displaying Commitment Targets' : 'Synced directly with MongoDB'}
+              </span>
+            </div>
 
-              {/* 5-Column Testimonial Grid */}
-              <MobileCardCarousel
-                items={testimonials}
-                desktopGridClassName="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 max-w-[1760px] mx-auto w-full"
-                renderItem={(item) => (
-                  <Card
-                    key={item.id}
-                    surface="white"
-                    className="p-5 sm:p-5 flex flex-col justify-between border border-[#EEEEEE] hover:border-[#FB7336]/30 shadow-sm hover:shadow-md transition-all duration-300 min-h-[290px] sm:min-h-[310px] h-full"
-                  >
-                    <div>
-                      {/* Top Quote Badge */}
-                      <div className="w-9 h-9 rounded-xl bg-[#FFF0E8] border border-[#FB7336]/20 flex items-center justify-center text-[#FB7336] mb-4 select-none">
-                        <Quote className="w-4 h-4 fill-[#FB7336] text-[#FB7336]" />
+            {isLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="h-44 rounded-2xl bg-white/5 animate-pulse" />
+                ))}
+              </div>
+            ) : countersList.length === 0 ? (
+              <p className="text-center text-sm text-gray-400 py-8">
+                No impact counters configured yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {countersList.map((item, idx) => {
+                  const IconComp = item.icon;
+                  return (
+                    <motion.div
+                      key={item.id}
+                      initial={{ opacity: 0, y: 22 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, amount: 0.2 }}
+                      transition={{ duration: 0.5, delay: idx * 0.08, ease: SMOOTH_EASE }}
+                      whileHover={{ y: -4 }}
+                      className="rounded-2xl bg-[#2F2B28] border border-white/10 hover:border-[#FF9514]/50 p-6 flex flex-col justify-between gap-5 transition-colors"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-xs font-bold uppercase tracking-wider text-gray-300 leading-snug">
+                          {item.title}
+                        </span>
+                        <span className="w-9 h-9 rounded-xl bg-[#FB7336]/20 text-[#FF9514] flex items-center justify-center shrink-0">
+                          <IconComp className="w-4 h-4" />
+                        </span>
                       </div>
 
-                      {/* Quote Text */}
-                      <p className="font-['Inter',_sans-serif] text-[#242424] text-xs sm:text-sm leading-relaxed italic mb-5 line-clamp-4">
-                        &ldquo;{item.quote}&rdquo;
-                      </p>
-                    </div>
-
-                    {/* Author Bio */}
-                    <div className="flex items-center gap-3 pt-3.5 border-t border-[#EEEEEE]">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.src = item.fallbackImage;
-                        }}
-                        className="w-10 h-10 rounded-full object-cover border border-[#FB7336]/30 flex-shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <h4 className="font-['Arial',_Helvetica,_sans-serif] text-[#242424] font-bold text-xs sm:text-sm leading-tight truncate">
-                          {item.name}
-                        </h4>
-                        <p className="font-['Inter',_sans-serif] text-[#666666] text-[11px] mt-0.5 truncate">
-                          {item.role}
-                        </p>
+                      <div>
+                        <div className="font-['Arial',_Helvetica,_sans-serif] text-3xl font-bold text-white">
+                          <AnimatedCount value={item.countToken} animate={enableCountUp} />
+                          {item.unitText && (
+                            <span className="block text-sm font-semibold text-[#FCC241] mt-0.5">
+                              {item.unitText}
+                            </span>
+                          )}
+                        </div>
+                        {item.subtitle && (
+                          <p className="text-xs text-gray-400 mt-2 leading-snug">
+                            {item.subtitle}
+                          </p>
+                        )}
                       </div>
-                    </div>
-                  </Card>
+
+                      {item.progress > 0 && (
+                        <div className="space-y-2 pt-2 border-t border-white/10">
+                          <div className="flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-gray-400">{item.goalLabel}</span>
+                            <span className="text-[#FF9514]">{Math.round(item.progress)}%</span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              whileInView={{ width: `${item.progress}%` }}
+                              viewport={{ once: true, amount: 0.25 }}
+                              transition={{ duration: 0.9, delay: 0.15 + idx * 0.07, ease: SMOOTH_EASE }}
+                              className="h-full rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241]"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
+          </Container>
+        </section>
+
+        {/* ================================================================
+            3. MISSION INTO ACTION — INTERACTIVE SPOTLIGHT + BENTO GRID (#FFFFFF)
+           ================================================================ */}
+        <section className="bg-white py-16 md:py-24">
+          <Container className="space-y-12">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.6, ease: SMOOTH_EASE }}
+              className="max-w-3xl mx-auto text-center space-y-3"
+            >
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{missionAction.pillTag || 'WORKING ON THE GROUND'}</span>
+              </span>
+              <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424] leading-tight">
+                {missionAction.heading || 'How Our Mission Translates Into Action'}
+              </h2>
+              {missionAction.subheading && (
+                <p className="text-sm sm:text-base text-[#666666] leading-relaxed">
+                  {missionAction.subheading}
+                </p>
+              )}
+            </motion.div>
+
+            {isLoading ? (
+              <div className="space-y-6 animate-pulse">
+                <div className="h-80 rounded-3xl bg-[#FFF9F5]" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="h-52 rounded-2xl bg-[#FFF9F5]" />
+                  ))}
+                </div>
+              </div>
+            ) : actionCards.length === 0 ? (
+              <div className="rounded-3xl bg-[#FFF9F5] border border-[#FFEAD0] p-10 text-center text-sm text-[#666666]">
+                No impact action cards added yet.
+              </div>
+            ) : (
+              <div className="space-y-8">
+                {/* Featured Interactive Program Spotlight */}
+                {activeActionCard && (
+                  <div className="rounded-3xl bg-[#FFF9F5] border border-[#FFEAD0] overflow-hidden shadow-md">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeActionCard.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.35, ease: SMOOTH_EASE }}
+                        className="grid grid-cols-1 lg:grid-cols-12 items-stretch"
+                      >
+                        <div className="lg:col-span-6 relative min-h-[260px] sm:min-h-[340px] bg-[#242424]">
+                          {activeActionCard.image && (
+                            <img
+                              src={activeActionCard.image}
+                              alt={activeActionCard.title}
+                              className="w-full h-full object-cover absolute inset-0"
+                            />
+                          )}
+                        </div>
+
+                        <div className="lg:col-span-6 p-7 sm:p-10 lg:p-12 flex flex-col justify-between gap-6 text-left">
+                          <div className="space-y-4">
+                            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#FFEAD0] text-[#FB7336] text-[11px] font-bold uppercase tracking-wider">
+                              <activeActionCard.icon className="w-3.5 h-3.5" />
+                              <span>
+                                SPOTLIGHT PROGRAM {String(selectedActionIdx + 1).padStart(2, '0')} OF{' '}
+                                {String(actionCards.length).padStart(2, '0')}
+                              </span>
+                            </span>
+
+                            <h3 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold text-[#242424] leading-snug">
+                              {activeActionCard.title}
+                            </h3>
+
+                            <p className="text-sm sm:text-base text-[#242424]/80 leading-relaxed">
+                              {activeActionCard.description}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[#FFEAD0]">
+                            <Link
+                              to={activeActionCard.link || '/initiatives'}
+                              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FF9514] text-white text-xs sm:text-sm font-bold shadow-sm hover:shadow-md transition-all group"
+                            >
+                              <span>{activeActionCard.linkLabel || 'Learn More'}</span>
+                              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                            </Link>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label="Previous program"
+                                onClick={() =>
+                                  setSelectedActionIdx(
+                                    (prev) => (prev - 1 + actionCards.length) % actionCards.length
+                                  )
+                                }
+                                className="w-9 h-9 rounded-full bg-white border border-[#FFEAD0] text-[#242424] hover:border-[#FB7336] flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <ChevronLeft className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Next program"
+                                onClick={() =>
+                                  setSelectedActionIdx((prev) => (prev + 1) % actionCards.length)
+                                }
+                                className="w-9 h-9 rounded-full bg-white border border-[#FFEAD0] text-[#242424] hover:border-[#FB7336] flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <ChevronRight className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
                 )}
-              />
+
+                {/* All Ground Actions Selector Grid (Click to Preview in Spotlight) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {actionCards.map((card, idx) => {
+                    const isSelected = idx === selectedActionIdx;
+                    const CardIcon = card.icon;
+                    return (
+                      <motion.div
+                        key={card.id}
+                        initial={{ opacity: 0, y: 18 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.15 }}
+                        transition={{ duration: 0.45, delay: (idx % 4) * 0.06, ease: SMOOTH_EASE }}
+                        whileHover={{ y: -4 }}
+                        onClick={() => setSelectedActionIdx(idx)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedActionIdx(idx);
+                          }
+                        }}
+                        className={`group rounded-2xl overflow-hidden border transition-all cursor-pointer flex flex-col justify-between ${
+                          isSelected
+                            ? 'border-[#FB7336] bg-[#FFF9F5] shadow-md ring-2 ring-[#FB7336]/20'
+                            : 'border-[#EEEEEE] bg-white hover:border-[#FB7336]/40 shadow-xs hover:shadow-md'
+                        }`}
+                      >
+                        <div>
+                          <div className="relative aspect-[16/10] overflow-hidden bg-[#FFF9F5]">
+                            {card.image && (
+                              <img
+                                src={card.image}
+                                alt={card.title}
+                                loading="lazy"
+                                decoding="async"
+                                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                            )}
+                            <span
+                              className={`absolute top-3 left-3 w-8 h-8 rounded-xl flex items-center justify-center shadow-sm ${
+                                isSelected
+                                  ? 'bg-[#FB7336] text-white'
+                                  : 'bg-white/95 text-[#FB7336]'
+                              }`}
+                            >
+                              <CardIcon className="w-4 h-4" />
+                            </span>
+                          </div>
+
+                          <div className="p-4 sm:p-5 space-y-2 text-left">
+                            <h3 className="font-['Arial',_Helvetica,_sans-serif] text-base font-bold text-[#242424] leading-snug line-clamp-2">
+                              {card.title}
+                            </h3>
+                            <p className="text-xs text-[#666666] leading-relaxed line-clamp-2">
+                              {card.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="px-4 sm:px-5 pb-4 pt-2 border-t border-[#F4F4F4] flex items-center justify-between text-xs font-bold text-[#FB7336]">
+                          <Link
+                            to={card.link || '/initiatives'}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 hover:text-[#242424] transition-colors"
+                          >
+                            <span>{card.linkLabel || 'Learn More'}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                          <span className="text-[11px] text-[#242424]/40 tabular-nums">
+                            0{idx + 1}
+                          </span>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </Container>
+        </section>
+
+        {/* ================================================================
+            4. "VOICES FROM THE FIELD" — FEATURED STORY STAGE (#FFEAD0/45)
+           ================================================================ */}
+        {impactConfig?.reportingControls?.showCommunityVoices !== false && (
+          <section className="bg-[#FFEAD0]/45 py-16 md:py-24 border-y border-[#FFEAD0]">
+            <Container className="space-y-12">
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.6, ease: SMOOTH_EASE }}
+                className="max-w-3xl mx-auto text-center space-y-3"
+              >
+                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white text-[#FB7336] text-xs font-bold uppercase tracking-wider shadow-xs">
+                  <Quote className="w-3.5 h-3.5" />
+                  <span>{voicesSection.pillTag || 'VOICES FROM THE FIELD'}</span>
+                </span>
+                <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424]">
+                  {voicesSection.heading || 'Why This Mission Matters'}
+                </h2>
+                {voicesSection.subheading && (
+                  <p className="text-sm sm:text-base text-[#242424]/75 leading-relaxed">
+                    {voicesSection.subheading}
+                  </p>
+                )}
+              </motion.div>
+
+              {isLoading ? (
+                <div className="h-64 rounded-3xl bg-white/70 animate-pulse" />
+              ) : testimonials.length === 0 ? (
+                <div className="rounded-2xl bg-white p-8 text-center text-sm text-[#666666]">
+                  No community stories added yet.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+                  {/* Featured Active Quote Stage */}
+                  <div className="lg:col-span-7 rounded-3xl bg-white p-8 sm:p-10 shadow-lg border border-[#FFEAD0] flex flex-col justify-between gap-8">
+                    <AnimatePresence mode="wait">
+                      {activeVoice && (
+                        <motion.div
+                          key={activeVoice.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          transition={{ duration: 0.35, ease: SMOOTH_EASE }}
+                          className="space-y-6 flex-1 flex flex-col justify-between"
+                        >
+                          <div className="space-y-5">
+                            <div className="w-11 h-11 rounded-2xl bg-[#FFEAD0] text-[#FB7336] flex items-center justify-center">
+                              <Quote className="w-5 h-5 fill-[#FB7336]" />
+                            </div>
+                            <blockquote className="font-['Arial',_Helvetica,_sans-serif] text-xl sm:text-2xl lg:text-[26px] font-bold text-[#242424] leading-snug italic">
+                              “{activeVoice.quote}”
+                            </blockquote>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-4 pt-6 border-t border-[#FFF2E2]">
+                            <div className="flex items-center gap-4 min-w-0">
+                              <VoiceAvatar src={activeVoice.image} name={activeVoice.name} />
+                              <div className="min-w-0">
+                                <h3 className="font-['Arial',_Helvetica,_sans-serif] text-base sm:text-lg font-bold text-[#242424] truncate">
+                                  {activeVoice.name}
+                                </h3>
+                                <p className="text-xs sm:text-sm font-semibold text-[#FB7336] truncate">
+                                  {activeVoice.role}
+                                </p>
+                              </div>
+                            </div>
+
+                            {testimonials.length > 1 && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  aria-label="Previous quote"
+                                  onClick={() =>
+                                    setActiveVoiceIdx(
+                                      (prev) => (prev - 1 + testimonials.length) % testimonials.length
+                                    )
+                                  }
+                                  className="w-9 h-9 rounded-full border border-[#FFEAD0] hover:border-[#FB7336] flex items-center justify-center text-[#242424] cursor-pointer transition-colors"
+                                >
+                                  <ChevronLeft className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Next quote"
+                                  onClick={() =>
+                                    setActiveVoiceIdx((prev) => (prev + 1) % testimonials.length)
+                                  }
+                                  className="w-9 h-9 rounded-full border border-[#FFEAD0] hover:border-[#FB7336] flex items-center justify-center text-[#242424] cursor-pointer transition-colors"
+                                >
+                                  <ChevronRight className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Interactive Story Selector Stack */}
+                  <div className="lg:col-span-5 flex flex-col gap-3 justify-between">
+                    {testimonials.map((t, idx) => {
+                      const isActive = idx === activeVoiceIdx;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setActiveVoiceIdx(idx)}
+                          className={`w-full text-left rounded-2xl p-4 border transition-all flex items-center gap-4 cursor-pointer ${
+                            isActive
+                              ? 'bg-[#242424] border-[#242424] text-white shadow-md'
+                              : 'bg-white border-[#FFEAD0] text-[#242424] hover:border-[#FB7336]/50'
+                          }`}
+                        >
+                          <VoiceAvatar
+                            src={t.image}
+                            name={t.name}
+                            sizeClass="w-11 h-11"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="block font-['Arial',_Helvetica,_sans-serif] text-sm font-bold truncate">
+                              {t.name}
+                            </span>
+                            <span
+                              className={`block text-xs truncate ${
+                                isActive ? 'text-[#FCC241]' : 'text-[#666666]'
+                              }`}
+                            >
+                              {t.role}
+                            </span>
+                          </div>
+                          <ArrowRight
+                            className={`w-4 h-4 shrink-0 transition-transform ${
+                              isActive ? 'text-[#FCC241] translate-x-0.5' : 'text-[#FB7336]/50'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </Container>
           </section>
         )}
 
-        {/* =========================================================================
-            SECTION 4: Honest Reporting. Real Community Participation. (#FFFFFF)
-            ========================================================================= */}
-        <section className="py-6 sm:py-7 lg:py-8 bg-[#FFFFFF] border-b border-[#EEEEEE]/70">
-          <Container size="default">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center w-full">
-              {/* Photo on Left (lg:col-span-6) */}
-              <div className="lg:col-span-6">
-                <div className="relative rounded-2xl overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.06)] border border-[#EEEEEE] group">
-                  <img
-                    src="https://images.pexels.com/photos/8613089/pexels-photo-8613089.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                    alt="Community engagement and transparent fieldwork"
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.src =
-                        'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
-                    }}
-                    className="w-full h-[340px] sm:h-[400px] lg:h-[460px] object-cover "
-                  />
-                  {/* Clean Bottom Caption Pill */}
-                  <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-black/5 shadow-md flex items-center gap-2 select-none">
-                    <span className="w-2 h-2 rounded-full bg-[#FB7336]" />
-                    <span className="text-xs font-bold text-[#242424] tracking-wide uppercase">
-                      Verified Ground Audits
-                    </span>
+        {/* ================================================================
+            5. TRANSPARENCY & VERIFIED GROUND AUDITS SPLIT (#FFFFFF)
+           ================================================================ */}
+        <section className="bg-white py-16 md:py-24">
+          <Container>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+              {/* Left Audit Content & Numbered Checkpoints */}
+              <motion.div
+                initial={{ opacity: 0, x: -24 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.65, ease: SMOOTH_EASE }}
+                className="lg:col-span-6 space-y-6 order-2 lg:order-1"
+              >
+                {transparencySection.pillTag && (
+                  <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>{transparencySection.pillTag}</span>
+                  </span>
+                )}
+
+                {transparencySection.heading && (
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl font-bold text-[#242424] leading-tight">
+                    {transparencySection.heading}
+                  </h2>
+                )}
+
+                {transparencySection.description && (
+                  <p className="text-base text-[#666666] leading-relaxed">
+                    {transparencySection.description}
+                  </p>
+                )}
+
+                {transparencyBullets.length > 0 && (
+                  <div className="space-y-3 pt-1">
+                    {transparencyBullets.map((bullet, bIdx) => (
+                      <div
+                        key={bIdx}
+                        className="rounded-2xl bg-[#FFF9F5] border border-[#FFEAD0] p-4 flex items-center gap-3.5"
+                      >
+                        <span className="w-8 h-8 rounded-full bg-[#FB7336] text-white font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
+                          0{bIdx + 1}
+                        </span>
+                        <span className="text-sm font-semibold text-[#242424] leading-snug">
+                          {bullet}
+                        </span>
+                      </div>
+                    ))}
                   </div>
+                )}
+
+                {transparencySection.ctaLabel && (
+                  <div className="pt-2">
+                    <Link
+                      to={transparencySection.ctaRoute || '/initiatives'}
+                      className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#242424] hover:bg-black text-white text-sm font-bold shadow-md transition-all group"
+                    >
+                      <span>{transparencySection.ctaLabel}</span>
+                      <ArrowRight className="w-4 h-4 text-[#FCC241] transition-transform group-hover:translate-x-1" />
+                    </Link>
+                  </div>
+                )}
+              </motion.div>
+
+              {/* Right Audit Photograph */}
+              <motion.div
+                initial={{ opacity: 0, x: 24 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.65, ease: SMOOTH_EASE }}
+                className="lg:col-span-6 order-1 lg:order-2"
+              >
+                <div className="relative rounded-3xl overflow-hidden shadow-xl border border-[#EEEEEE] bg-[#FFF9F5] aspect-[4/3] group">
+                  {(transparencySection.imageUrl || resolvedHeroBanner) && (
+                    <img
+                      src={transparencySection.imageUrl || resolvedHeroBanner}
+                      alt={transparencySection.heading || 'Verified field audits'}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
+                  )}
+                  {transparencySection.imageBadge && (
+                    <div className="absolute bottom-5 left-5 bg-white/95 backdrop-blur-md px-4 py-2 rounded-full border border-black/5 shadow-md flex items-center gap-2 select-none">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#FB7336]" />
+                      <span className="text-xs font-bold text-[#242424] tracking-wider uppercase">
+                        {transparencySection.imageBadge}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              </div>
-
-              {/* Content on Right (lg:col-span-6) */}
-              <div className="lg:col-span-6 flex flex-col items-start lg:pl-4">
-                {/* Pill Tag */}
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF0E8] border border-[#FB7336]/20 text-[#FB7336] text-xs font-bold tracking-wider uppercase mb-3 select-none">
-                  <span>OUR COMMITMENT TO TRANSPARENCY</span>
-                </div>
-
-                {/* Bold Arial H2 */}
-                <h2 className="font-['Arial',_Helvetica,_sans-serif] text-[#242424] font-bold text-2xl sm:text-3xl lg:text-4xl leading-tight mb-4">
-                  Honest Reporting. Real Community Participation.
-                </h2>
-
-                {/* Inter Paragraph */}
-                <p className="font-['Inter',_sans-serif] text-[#666666] text-base leading-relaxed mb-6">
-                  We believe public trust is earned through complete honesty. ZINMATT Foundation is committed to sharing only verified milestones, genuine community photographs, and transparent updates on how resources are spent.
-                </p>
-
-                {/* 3 Clean Checkmark Bullet Lines */}
-                <div className="space-y-3.5 mb-8 w-full">
-                  <div className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#FB7336] flex-shrink-0 mt-0.5" />
-                    <span className="text-sm sm:text-base text-[#242424] font-medium">
-                      <strong className="text-[#242424]">Verified program reporting</strong> &mdash; Every progress milestone is verified with ground evidence
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#FB7336] flex-shrink-0 mt-0.5" />
-                    <span className="text-sm sm:text-base text-[#242424] font-medium">
-                      <strong className="text-[#242424]">Respectful community engagement</strong> &mdash; Programs designed in direct consultation with beneficiaries
-                    </span>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#FB7336] flex-shrink-0 mt-0.5" />
-                    <span className="text-sm sm:text-base text-[#242424] font-medium">
-                      <strong className="text-[#242424]">Open volunteer participation</strong> &mdash; Ground and outreach opportunities with total operational transparency
-                    </span>
-                  </div>
-                </div>
-
-                {/* Explore Link */}
-                <Link
-                  to="/initiatives"
-                  className="inline-flex items-center gap-1.5 font-bold text-sm sm:text-base text-[#FB7336] hover:text-[#242424] transition-colors duration-200"
-                >
-                  <span>Explore Our Initiatives</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
+              </motion.div>
             </div>
           </Container>
         </section>
 
-        {/* =========================================================================
-            SECTION 5: Final Call to Action Banner (#FB7336 -> #FCC241 Gradient)
-            ========================================================================= */}
-        <section className="relative py-8 sm:py-10 lg:py-12 overflow-hidden bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-center text-white">
-          <Container size="default" className="relative z-10 text-center">
-            {/* Bold Arial H2 */}
-            <h2 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-4xl lg:text-[42px] leading-tight mb-3 max-w-3xl mx-auto">
-              Together, We Can Make a Difference.
-            </h2>
-
-            {/* Concise Supporting Copy */}
-            <p className="font-['Inter',_sans-serif] text-white/95 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed mb-8">
-              Small actions can create meaningful change. Join ZINMATT Foundation in building a future where education, care, and civic environment are accessible to everyone.
-            </p>
-
-            {/* Action Button - Clean Single Line */}
-            <div className="inline-flex justify-center">
-              <Button
-                as={Link}
-                to="/get-involved"
-                variant="white"
-                size="lg"
-                icon={ArrowRight}
-                iconPosition="right"
-                className="rounded-xl shadow-lg hover:shadow-xl font-bold whitespace-nowrap px-8 py-3.5"
+        {/* ================================================================
+            6. FULL-WIDTH WARM GRADIENT BOTTOM BANNER
+           ================================================================ */}
+        <section className="relative py-16 sm:py-20 overflow-hidden bg-gradient-to-r from-[#FB7336] via-[#FF9514] to-[#FCC241] text-center text-white">
+          <Container className="relative z-10">
+            {!isLoading && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.65, ease: SMOOTH_EASE }}
+                className="max-w-3xl mx-auto space-y-5"
               >
-                Join Our Mission
-              </Button>
-            </div>
+                {bottomCta.heading && (
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-3xl sm:text-4xl lg:text-[42px] leading-tight">
+                    {bottomCta.heading}
+                  </h2>
+                )}
+                {bottomCta.description && (
+                  <p className="text-base sm:text-lg text-white/95 max-w-2xl mx-auto leading-relaxed">
+                    {bottomCta.description}
+                  </p>
+                )}
+                {bottomCta.buttonLabel && (
+                  <div className="pt-2">
+                    <Link
+                      to={bottomCta.buttonRoute || '/get-involved'}
+                      className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white text-[#242424] hover:bg-[#FFF9F5] text-sm sm:text-base font-bold shadow-lg hover:shadow-xl transition-all group"
+                    >
+                      <span>{bottomCta.buttonLabel}</span>
+                      <ArrowRight className="w-4 h-4 text-[#FB7336] transition-transform group-hover:translate-x-1" />
+                    </Link>
+                  </div>
+                )}
+              </motion.div>
+            )}
           </Container>
         </section>
       </main>
 
-      {/* 6. Global Footer */}
       <Footer />
     </div>
   );

@@ -9,11 +9,35 @@ class ApiClient {
     this.baseUrl = baseUrl.replace(/\/$/, '');
   }
 
+  getAuthToken() {
+    try {
+      return (
+        localStorage.getItem('adminToken') ||
+        localStorage.getItem('zinmatt_admin_token') ||
+        localStorage.getItem('token') ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  }
+
+  clearAuthStorage() {
+    try {
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('zinmatt_admin_token');
+      localStorage.removeItem('token');
+      localStorage.removeItem('zinmatt_admin_user');
+    } catch {}
+  }
+
   async request(endpoint, options = {}) {
     const url = endpoint.startsWith('http') ? endpoint : `${this.baseUrl}${endpoint}`;
+    const token = this.getAuthToken();
 
     const headers = {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     };
 
@@ -39,6 +63,9 @@ class ApiClient {
       }
 
       if (!response.ok) {
+        if (response.status === 401 && endpoint.includes('/api/admin/') && !endpoint.includes('/api/admin/login')) {
+          this.clearAuthStorage();
+        }
         const error = new Error(
           (data && data.message) || `Request failed with status ${response.status}`
         );

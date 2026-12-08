@@ -2,6 +2,11 @@ import mongoose from 'mongoose';
 
 const donationSchema = new mongoose.Schema(
   {
+    donorName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     fullName: {
       type: String,
       required: [true, 'Full name is required'],
@@ -35,6 +40,11 @@ const donationSchema = new mongoose.Schema(
       trim: true,
       default: 'General Fund',
     },
+    cadence: {
+      type: String,
+      enum: ['one-time', 'monthly'],
+      default: 'one-time',
+    },
     frequency: {
       type: String,
       enum: ['one-time', 'monthly'],
@@ -45,6 +55,31 @@ const donationSchema = new mongoose.Schema(
       required: [true, 'Donation amount is required'],
       min: [1, 'Donation amount must be greater than zero'],
     },
+    currency: {
+      type: String,
+      default: 'INR',
+      trim: true,
+      uppercase: true,
+    },
+    sendReceipt: {
+      type: Boolean,
+      default: true,
+    },
+    razorpayOrderId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    razorpayPaymentId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    razorpaySignature: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     referenceId: {
       type: String,
       required: true,
@@ -53,7 +88,7 @@ const donationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'verified', 'cancelled'],
+      enum: ['pending', 'paid', 'failed', 'verified', 'cancelled'],
       default: 'pending',
     },
   },
@@ -64,6 +99,7 @@ const donationSchema = new mongoose.Schema(
 
 // Indexes for faster lookups
 donationSchema.index({ email: 1 });
+donationSchema.index({ razorpayOrderId: 1 });
 donationSchema.index({ createdAt: -1 });
 
 export default mongoose.model('Donation', donationSchema);

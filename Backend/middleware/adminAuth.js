@@ -9,16 +9,16 @@ export const adminAuth = (req, res, next) => {
   try {
     let token = null;
 
-    // 1. Check HTTP-only cookie
-    if (req.cookies && req.cookies.admin_token) {
-      token = req.cookies.admin_token;
-    }
-    // 2. Fallback to Authorization Header (Bearer token)
-    else if (
+    // 1. Check Authorization Header (Bearer token) first so a fresh token isn't shadowed by stale cookies
+    if (
       req.headers.authorization &&
       req.headers.authorization.startsWith('Bearer ')
     ) {
       token = req.headers.authorization.split(' ')[1];
+    }
+    // 2. Fallback to HTTP-only cookie
+    else if (req.cookies && req.cookies.admin_token) {
+      token = req.cookies.admin_token;
     }
 
     if (!token) {

@@ -13,26 +13,27 @@ import { Mail, Phone, MapPin, Heart, ArrowUpRight } from 'lucide-react';
 export default function Footer() {
   const [contactData, setContactData] = useState(null);
   const [pillars, setPillars] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
-    api
-      .get('/api/contact-config')
-      .then((res) => {
-        const cfg = res?.config || res?.data?.config;
-        if (isMounted && cfg) setContactData(cfg);
-      })
-      .catch(() => null);
-
-    api
-      .get('/api/initiatives')
-      .then((res) => {
-        const items = res?.initiatives || res?.items;
-        if (isMounted && Array.isArray(items) && items.length > 0) {
-          setPillars(items.slice(0, 4));
+    Promise.allSettled([api.get('/api/contact-config'), api.get('/api/initiatives')])
+      .then(([contactRes, initRes]) => {
+        if (!isMounted) return;
+        if (contactRes.status === 'fulfilled') {
+          const cfg = contactRes.value?.config || contactRes.value?.data?.config;
+          if (cfg) setContactData(cfg);
+        }
+        if (initRes.status === 'fulfilled') {
+          const items = initRes.value?.initiatives || initRes.value?.items;
+          if (Array.isArray(items)) {
+            setPillars(items.filter((p) => p.visible !== false).slice(0, 4));
+          }
         }
       })
-      .catch(() => null);
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
 
     return () => {
       isMounted = false;
@@ -49,27 +50,15 @@ export default function Footer() {
     { label: 'Contact Us', href: '/contact' },
   ];
 
-  const defaultPillars = [
-    { label: 'Free Education for Underprivileged', href: '/initiatives#pillar-01' },
-    { label: 'Support for Visually Impaired Children', href: '/initiatives#pillar-02' },
-    { label: 'Elderly Care & Compassion', href: '/initiatives#pillar-03' },
-    { label: 'Environmental Cleanliness Drives', href: '/initiatives#pillar-04' },
-  ];
+  const displayedPillars = pillars.map((p, idx) => ({
+    label: p.title || p.name || `Pillar ${idx + 1}`,
+    href: `/initiatives#pillar-0${idx + 1}`,
+  }));
 
-  const displayedPillars =
-    pillars.length > 0
-      ? pillars.map((p, idx) => ({
-          label: p.title || p.name || `Pillar ${idx + 1}`,
-          href: `/initiatives#pillar-0${idx + 1}`,
-        }))
-      : defaultPillars;
-
-  const email = contactData?.publicInfo?.email || 'contact@zinmattfoundation.org';
-  const phone = contactData?.publicInfo?.phone || '+91 98200 12345';
+  const email = contactData?.publicInfo?.email || '';
+  const phone = contactData?.publicInfo?.phone || '';
   const cleanPhone = phone.replace(/[^0-9+]/g, '');
-  const address =
-    contactData?.publicInfo?.address ||
-    'Plot 42, Institutional Area, Sector 18, Gurugram, Delhi NCR - 122015, India';
+  const address = contactData?.publicInfo?.address || '';
 
   return (
     <footer className="bg-[#1A1A1A] text-gray-300 pt-6 sm:pt-8 lg:pt-8 pb-8 border-t border-[#2e2e2e]">
@@ -118,16 +107,26 @@ export default function Footer() {
             <h4 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-base tracking-wide uppercase text-sm">
               Core Pillars
             </h4>
-            <ul className="space-y-2.5 text-sm">
-              {displayedPillars.map((item) => (
-                <li key={item.label} className="text-gray-400 hover:text-white transition-colors duration-200">
-                  <Link to={item.href} className="flex items-center justify-between group">
-                    <span>{item.label}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-[#FCC241] transition-colors" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {isLoading ? (
+              <div className="space-y-2.5">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="h-4 w-44 rounded bg-gray-800 animate-pulse" />
+                ))}
+              </div>
+            ) : displayedPillars.length === 0 ? (
+              <p className="text-xs text-gray-500">No pillars configured yet.</p>
+            ) : (
+              <ul className="space-y-2.5 text-sm">
+                {displayedPillars.map((item) => (
+                  <li key={item.label} className="text-gray-400 hover:text-white transition-colors duration-200">
+                    <Link to={item.href} className="flex items-center justify-between group">
+                      <span>{item.label}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-[#FCC241] transition-colors" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Col 4: Contact Information (Live from MongoDB ContactPageConfig) */}
@@ -135,27 +134,43 @@ export default function Footer() {
             <h4 className="font-['Arial',_Helvetica,_sans-serif] text-white font-bold text-base tracking-wide uppercase text-sm">
               Contact Us
             </h4>
-            <ul className="space-y-3 text-sm text-gray-400">
-              <li className="flex items-start gap-3">
-                <MapPin className="w-4 h-4 text-[#FB7336] mt-0.5 flex-shrink-0" />
-                <span>{address}</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <Mail className="w-4 h-4 text-[#FCC241] flex-shrink-0" />
-                <a
-                  href={`mailto:${email}`}
-                  className="hover:text-white transition-colors truncate"
-                >
-                  {email}
-                </a>
-              </li>
-              <li className="flex items-center gap-3">
-                <Phone className="w-4 h-4 text-[#FB7336] flex-shrink-0" />
-                <a href={`tel:${cleanPhone}`} className="hover:text-white transition-colors">
-                  {phone}
-                </a>
-              </li>
-            </ul>
+            {isLoading ? (
+              <div className="space-y-3">
+                <div className="h-4 w-52 rounded bg-gray-800 animate-pulse" />
+                <div className="h-4 w-40 rounded bg-gray-800 animate-pulse" />
+                <div className="h-4 w-36 rounded bg-gray-800 animate-pulse" />
+              </div>
+            ) : (
+              <ul className="space-y-3 text-sm text-gray-400">
+                <li className="flex items-start gap-3">
+                  <MapPin className="w-4 h-4 text-[#FB7336] mt-0.5 flex-shrink-0" />
+                  <span>{address || 'Address not configured'}</span>
+                </li>
+                <li className="flex items-center gap-3">
+                  <Mail className="w-4 h-4 text-[#FCC241] flex-shrink-0" />
+                  {email ? (
+                    <a
+                      href={`mailto:${email}`}
+                      className="hover:text-white transition-colors truncate"
+                    >
+                      {email}
+                    </a>
+                  ) : (
+                    <span>Email not configured</span>
+                  )}
+                </li>
+                <li className="flex items-center gap-3">
+                  <Phone className="w-4 h-4 text-[#FB7336] flex-shrink-0" />
+                  {phone ? (
+                    <a href={`tel:${cleanPhone}`} className="hover:text-white transition-colors">
+                      {phone}
+                    </a>
+                  ) : (
+                    <span>Phone not configured</span>
+                  )}
+                </li>
+              </ul>
+            )}
           </div>
         </div>
 

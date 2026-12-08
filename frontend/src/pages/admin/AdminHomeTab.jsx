@@ -47,6 +47,7 @@ export default function AdminHomeTab({
   const about = homeData.aboutPreview || {};
   const initiatives = homeData.initiativesShowcase || {};
   const initCards = initiatives.cards || initiatives.items || [];
+  const photoStrip = Array.isArray(initiatives.photoStrip) ? initiatives.photoStrip : [];
   const coreValues = homeData.coreValues || {};
   const valueCards = coreValues.cards || coreValues.items || [];
   const getInvolved = homeData.getInvolvedSection || {};
@@ -70,6 +71,22 @@ export default function AdminHomeTab({
       if (payload.initiativesShowcase?.cards) {
         payload.initiativesShowcase.items = payload.initiativesShowcase.cards;
       }
+      if (payload.initiativesShowcase && Array.isArray(payload.initiativesShowcase.photoStrip)) {
+        const cleanStrip = payload.initiativesShowcase.photoStrip
+          .map((u) => (typeof u === 'string' ? u.trim() : ''))
+          .filter(Boolean);
+        payload.initiativesShowcase = {
+          ...payload.initiativesShowcase,
+          photoStrip: cleanStrip,
+        };
+        setHomeData((prev) => ({
+          ...prev,
+          initiativesShowcase: {
+            ...(prev.initiativesShowcase || {}),
+            photoStrip: cleanStrip,
+          },
+        }));
+      }
       if (payload.coreValues?.cards) {
         payload.coreValues.items = payload.coreValues.cards;
       }
@@ -80,11 +97,6 @@ export default function AdminHomeTab({
         payload.storiesSection.stories = payload.storiesSection.cards;
       }
 
-      try {
-        localStorage.setItem('zinmatt_home_page_config', JSON.stringify(payload));
-        localStorage.setItem('zinmatt_home_sections', JSON.stringify(sectionVisibility));
-      } catch {}
-
       await api.put('/api/admin/home-config', payload);
 
       setSavedSection(sectionKey);
@@ -93,14 +105,12 @@ export default function AdminHomeTab({
       }, 3500);
 
       if (showToast) {
-        showToast(`${sectionLabel} saved & live on public website!`);
+        showToast(`${sectionLabel} saved to MongoDB & live on public website!`);
       }
     } catch (err) {
-      console.warn(`[Save ${sectionKey} warning]`, err);
-      setSavedSection(sectionKey);
-      setTimeout(() => setSavedSection(null), 3000);
+      console.error(`[Save ${sectionKey} error]`, err);
       if (showToast) {
-        showToast(`${sectionLabel} saved locally. MongoDB status: ${err.message || 'offline'}`);
+        showToast(`Failed to save ${sectionLabel} to MongoDB: ${err.message || 'Server error'}`);
       }
     } finally {
       setSavingSection(null);
@@ -236,8 +246,8 @@ export default function AdminHomeTab({
         id: `init-${Date.now()}`,
         badge: 'Active Program',
         title: 'New Grassroots Initiative',
-        imageUrl: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-        image: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        imageUrl: '',
+        image: '',
         bullets: ['Targeted field intervention', 'Direct community support', 'Measurable monthly impact'],
         linkLabel: 'Learn More',
         link: '/initiatives',
@@ -278,6 +288,56 @@ export default function AdminHomeTab({
         if (showToast) showToast('Initiative card removed');
       },
     });
+  };
+
+  // Section 3: Field Photo Strip CRUD Helpers
+  const addPhotoStripItem = () => {
+    setHomeData((prev) => {
+      const currentStrip = Array.isArray(prev.initiativesShowcase?.photoStrip)
+        ? prev.initiativesShowcase.photoStrip
+        : [];
+      return {
+        ...prev,
+        initiativesShowcase: {
+          ...(prev.initiativesShowcase || {}),
+          photoStrip: [...currentStrip, ''],
+        },
+      };
+    });
+    if (showToast) showToast('Photo slot added to strip');
+  };
+
+  const updatePhotoStripItem = (index, val) => {
+    setHomeData((prev) => {
+      const currentStrip = Array.isArray(prev.initiativesShowcase?.photoStrip)
+        ? [...prev.initiativesShowcase.photoStrip]
+        : [];
+      currentStrip[index] = val;
+      return {
+        ...prev,
+        initiativesShowcase: {
+          ...(prev.initiativesShowcase || {}),
+          photoStrip: currentStrip,
+        },
+      };
+    });
+  };
+
+  const removePhotoStripItem = (index) => {
+    setHomeData((prev) => {
+      const currentStrip = Array.isArray(prev.initiativesShowcase?.photoStrip)
+        ? [...prev.initiativesShowcase.photoStrip]
+        : [];
+      currentStrip.splice(index, 1);
+      return {
+        ...prev,
+        initiativesShowcase: {
+          ...(prev.initiativesShowcase || {}),
+          photoStrip: currentStrip,
+        },
+      };
+    });
+    if (showToast) showToast('Photo removed from strip');
   };
 
   // Section 4: Core Values Updaters & Dynamic Add/Remove
@@ -386,8 +446,8 @@ export default function AdminHomeTab({
         id: `help-${Date.now()}`,
         title: 'New Community Pathway',
         description: 'Join hands with our grassroots volunteers to deliver measurable aid directly to vulnerable families.',
-        imageUrl: 'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-        image: 'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+        imageUrl: '',
+        image: '',
         linkLabel: 'LEARN MORE',
         icon: 'Users',
         link: '/get-involved',
@@ -491,8 +551,8 @@ export default function AdminHomeTab({
         category: 'Education',
         title: 'New Grassroots Community Story',
         description: 'Empowering local communities with verified grassroots interventions and sustainable outcomes.',
-        imageUrl: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-        image: 'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        imageUrl: '',
+        image: '',
         linkLabel: 'View Story',
       };
       const updated = [...prevCards, newCard];
@@ -897,8 +957,7 @@ export default function AdminHomeTab({
                           alt={`Arch ${idx + 1}`}
                           className="w-9 h-9 rounded-full object-cover border border-[#EEEEEE] shrink-0"
                           onError={(e) => {
-                            e.target.src =
-                              'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                            e.currentTarget.style.display = 'none';
                           }}
                         />
                         <input
@@ -1027,8 +1086,7 @@ export default function AdminHomeTab({
                             alt={card.title}
                             className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
                             onError={(e) => {
-                              e.target.src =
-                                'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                              e.currentTarget.style.display = 'none';
                             }}
                           />
                           <input
@@ -1077,6 +1135,74 @@ export default function AdminHomeTab({
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Field Photo Strip (5 Photos) Editor */}
+            <div className="space-y-3 pt-4 border-t border-[#EEEEEE]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-[#242424] uppercase tracking-wider">
+                    FIELD PHOTO STRIP (5 PHOTOS)
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[10px] font-bold">
+                    {photoStrip.length} {photoStrip.length === 1 ? 'photo' : 'photos'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={addPhotoStripItem}
+                  className="text-xs font-semibold text-[#FB7336] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span>+ Add Photo</span>
+                </button>
+              </div>
+
+              {photoStrip.length === 0 ? (
+                <div className="p-4 rounded-xl border border-dashed border-[#EEEEEE] bg-[#FFFDFB] text-center text-xs text-[#666666]">
+                  No field strip photos added yet. Click &ldquo;+ Add Photo&rdquo; to add highlight images.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {photoStrip.map((photoUrl, pIdx) => (
+                    <div
+                      key={`strip-row-${pIdx}`}
+                      className="p-3 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] flex items-center gap-3"
+                    >
+                      <div className="w-14 h-10 rounded-lg border border-[#EEEEEE] bg-[#FFF9F5] overflow-hidden shrink-0 flex items-center justify-center">
+                        {photoUrl && photoUrl.trim() ? (
+                          <img
+                            src={photoUrl.trim()}
+                            alt={`Field strip preview ${pIdx + 1}`}
+                            className="w-14 h-10 rounded-lg object-cover border border-[#EEEEEE]"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <BookOpen className="w-4 h-4 text-[#FB7336]/50" />
+                        )}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={photoUrl || ''}
+                        onChange={(e) => updatePhotoStripItem(pIdx, e.target.value)}
+                        placeholder="https://ik.imagekit.io/..."
+                        className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#EEEEEE] bg-white text-xs font-mono text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => removePhotoStripItem(pIdx)}
+                        className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                        title="Delete Strip Photo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1317,8 +1443,7 @@ export default function AdminHomeTab({
                           alt={card.title}
                           className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
                           onError={(e) => {
-                            e.target.src =
-                              'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600';
+                            e.currentTarget.style.display = 'none';
                           }}
                         />
                         <input
@@ -1623,8 +1748,7 @@ export default function AdminHomeTab({
                           alt={card.title}
                           className="w-7 h-7 rounded object-cover shrink-0 border border-[#EEEEEE]"
                           onError={(e) => {
-                            e.target.src =
-                              'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                            e.currentTarget.style.display = 'none';
                           }}
                         />
                         <input

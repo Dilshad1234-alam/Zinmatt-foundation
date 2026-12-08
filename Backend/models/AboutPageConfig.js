@@ -14,8 +14,7 @@ const aboutPageConfigSchema = new mongoose.Schema(
       story: { type: String }, // Backward compatibility alias
       bannerImageUrl: {
         type: String,
-        default:
-          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        default: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner1.png',
       },
       imageUrl: { type: String }, // Backward compatibility alias
     },
@@ -48,6 +47,7 @@ const aboutPageConfigSchema = new mongoose.Schema(
           linkText: { type: String },
           linkTo: { type: String, default: '/initiatives' },
           icon: { type: String, default: 'Eye' },
+          imageUrl: { type: String, default: '' },
         },
       ],
     },

@@ -9,15 +9,30 @@ import {
   Heart,
   CheckCircle2,
   ShieldCheck,
-  Copy,
-  Check,
-  Sparkles,
   ArrowRight,
-  Lock,
-  Building,
-  CreditCard,
-  QrCode,
 } from 'lucide-react';
+
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      setTimeout(() => resolve(Boolean(window.Razorpay)), 3000);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 // Error boundary specifically for the DonateModal to prevent any modal glitch from affecting public pages
 class DonateModalErrorBoundary extends React.Component {
@@ -52,10 +67,6 @@ function DonateModalContent() {
 
   const [causes, setCauses] = useState([
     { id: 'General Fund', label: 'General Fund', desc: 'Where most needed across all missions' },
-    { id: 'Free Education', label: 'Free Education', desc: 'School kits, bags & digital learning tools' },
-    { id: 'Visually Impaired Care', label: 'Visually Impaired', desc: 'Braille readers & assistive kits' },
-    { id: 'Elderly Welfare', label: 'Elderly Welfare', desc: 'Doorstep health camps & nutritious rations' },
-    { id: 'Clean Environment', label: 'Clean Environment', desc: 'Civic cleanups & urban tree plantations' },
   ]);
 
   // Load live causes from MongoDB
@@ -65,12 +76,12 @@ function DonateModalContent() {
       .get('/api/initiatives')
       .then((res) => {
         const items = res?.initiatives || res?.items;
-        if (isMounted && Array.isArray(items) && items.length > 0) {
+        if (isMounted && Array.isArray(items)) {
           const dynamicCauses = [
             { id: 'General Fund', label: 'General Fund', desc: 'Where most needed across all missions' },
             ...items
+              .filter((it) => it && it.visible !== false)
               .map((it) => {
-                if (!it) return null;
                 const label = typeof it === 'string' ? it : (it.title || it.name || it.categoryTitle || '');
                 if (!label) return null;
                 const desc = typeof it === 'object' ? (it.subtitle || it.description || 'Targeted grassroots initiative') : 'Targeted grassroots initiative';
@@ -105,7 +116,6 @@ function DonateModalContent() {
   const [errors, setErrors] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [receipt, setReceipt] = useState(null);
-  const [copiedUpi, setCopiedUpi] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync initial modal options whenever modal opens
@@ -155,8 +165,8 @@ function DonateModalContent() {
 
   const validate = () => {
     const newErrors = {};
-    if (!amount || amount < 100) {
-      newErrors.amount = 'Minimum donation amount is ₹100';
+    if (!amount || Number(amount) < 1) {
+      newErrors.amount = 'Minimum donation amount is ₹1';
     }
     if (!formData.fullName.trim()) {
       newErrors.fullName = 'Full Name is required';
@@ -176,72 +186,128 @@ function DonateModalContent() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
+    setErrors((prev) => ({ ...prev, submit: '' }));
     setIsSubmitting(true);
 
     try {
-      // 1. Submit donation to real MongoDB backend
-      const res = await api.post('/api/donations', {
-        fullName: formData.fullName.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim(),
-        city: formData.cityState.trim(),
-        panNumber: formData.panNumber.trim().toUpperCase(),
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error('Unable to load Razorpay Checkout. Please check your connection and retry.');
+      }
+
+      const donorName = formData.fullName.trim();
+      const donorEmail = formData.email.trim();
+      const donorPhone = formData.phone.trim();
+      const donorCity = (formData.cityState || '').trim();
+
+      const data = await api.post('/api/donations/create-order', {
+        cadence: frequency,
         cause,
-        frequency,
         amount: Number(amount),
+        donorName,
+        email: donorEmail,
+        phone: donorPhone,
+        city: donorCity,
+        sendReceipt: Boolean(formData.wantsTaxReceipt),
       });
 
-      const serverReceipt = res.receipt || {};
-      const newReceipt = {
-        refId: serverReceipt.referenceId || `ZNF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-        date: new Date(serverReceipt.createdAt || Date.now()).toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        }),
-        donorName: serverReceipt.fullName || formData.fullName.trim(),
-        email: serverReceipt.email || formData.email.trim(),
-        phone: serverReceipt.phone || formData.phone.trim(),
-        cause: serverReceipt.cause || cause,
-        amount: serverReceipt.amount || amount,
-        frequency: serverReceipt.frequency || frequency,
-        pan: serverReceipt.panNumber || formData.panNumber.trim().toUpperCase() || 'Not Provided',
-        taxExemptStatus: '80G Compliant (50% Tax Deduction under Indian Income Tax Act)',
+      if (!data?.success || !data?.orderId || !data?.keyId) {
+        throw new Error(data?.message || 'Unable to create Razorpay order.');
+      }
+
+      const options = {
+        key: data.keyId,
+        amount: data.amount,
+        currency: data.currency || 'INR',
+        name: 'ZINMATT Foundation',
+        description: `Donation — ${cause} (${frequency})`,
+        order_id: data.orderId,
+        prefill: {
+          name: donorName,
+          email: donorEmail,
+          contact: donorPhone,
+        },
+        notes: {
+          cause,
+          cadence: frequency,
+          city: donorCity,
+        },
+        theme: {
+          color: '#FB7336',
+        },
+        handler: async (response) => {
+          try {
+            const verifyRes = await api.post('/api/donations/verify-payment', {
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              donationId: data.donationId,
+            });
+
+            if (!verifyRes?.success) {
+              throw new Error(verifyRes?.message || 'Payment verification failed');
+            }
+
+            const paidDonation = verifyRes.donation || {};
+            setReceipt({
+              refId: paidDonation.referenceId || data.orderId,
+              paymentId: paidDonation.razorpayPaymentId || response.razorpay_payment_id,
+              orderId: paidDonation.razorpayOrderId || response.razorpay_order_id,
+              date: new Date(paidDonation.createdAt || Date.now()).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              }),
+              donorName: paidDonation.donorName || paidDonation.fullName || donorName,
+              email: paidDonation.email || donorEmail,
+              phone: paidDonation.phone || donorPhone,
+              cause: paidDonation.cause || cause,
+              amount: paidDonation.amount || amount,
+              frequency: paidDonation.cadence || paidDonation.frequency || frequency,
+            });
+            setIsSubmitted(true);
+          } catch (verifyErr) {
+            setErrors((prev) => ({
+              ...prev,
+              submit:
+                verifyErr.data?.message ||
+                verifyErr.message ||
+                'Payment verification failed. Please contact support with your payment ID.',
+            }));
+          } finally {
+            setIsSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setIsSubmitting(false);
+          },
+        },
       };
 
-      setReceipt(newReceipt);
-      setIsSubmitted(true);
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (resp) => {
+        setIsSubmitting(false);
+        setErrors((prev) => ({
+          ...prev,
+          submit:
+            resp?.error?.description ||
+            resp?.error?.reason ||
+            'Payment failed or was declined. Please retry.',
+        }));
+      });
+
+      rzp.open();
     } catch (err) {
-      // Fallback receipt format if server temporarily offline during local dev
-      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const refCode = `ZNF-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
-      const fallbackReceipt = {
-        refId: refCode,
-        date: new Date().toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        }),
-        donorName: formData.fullName.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim(),
-        cause,
-        amount,
-        frequency,
-        pan: formData.panNumber.trim().toUpperCase() || 'Not Provided',
-        taxExemptStatus: '80G Compliant (50% Tax Deduction under Indian Income Tax Act)',
-      };
-      setReceipt(fallbackReceipt);
-      setIsSubmitted(true);
-    } finally {
       setIsSubmitting(false);
+      setErrors((prev) => ({
+        ...prev,
+        submit:
+          err.data?.message ||
+          err.message ||
+          'Unable to initiate donation payment right now. Please try again.',
+      }));
     }
-  };
-
-  const handleCopyUpi = () => {
-    navigator.clipboard?.writeText('donate@zinmatt');
-    setCopiedUpi(true);
-    setTimeout(() => setCopiedUpi(false), 2000);
   };
 
   const getAmountImpactText = (amt) => {
@@ -266,22 +332,15 @@ function DonateModalContent() {
 
       {/* Modal Card Box */}
       <div
-        className="relative z-[9999] w-full max-w-lg rounded-2xl bg-[#FFFFFF] border border-[#EEEEEE] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden select-text text-left"
+        className="relative z-[9999] w-full max-w-2xl rounded-2xl bg-[#FFFFFF] border border-[#EEEEEE] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden select-text text-left"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Header Strip */}
-        <div className="bg-gradient-to-r from-[#FFF9F5] via-[#FFF0E8] to-[#FFF9F5] border-b border-[#EEEEEE] px-5 py-4 sm:px-6 sm:py-5 flex items-start justify-between relative shrink-0">
+        <div className="bg-gradient-to-r from-[#FFF9F5] via-[#FFF0E8] to-[#FFF9F5] border-b border-[#EEEEEE] px-6 py-4 md:px-8 md:py-5 flex items-center justify-between relative shrink-0">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 border border-[#FB7336]/25 text-[#FB7336] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider mb-1.5 shadow-xs">
-              <Sparkles className="w-3 h-3 text-[#FB7336]" />
-              <span>SECURE 80G DONATION PLEDGE</span>
-            </div>
             <h2 className="font-['Arial',_Helvetica,_sans-serif] text-xl sm:text-2xl font-bold text-[#242424] leading-tight">
               Support ZINMATT Foundation
             </h2>
-            <p className="font-sans text-xs sm:text-[13px] text-[#666666] leading-relaxed mt-0.5 max-w-sm">
-              Your contribution creates immediate grassroots transformation across India.
-            </p>
           </div>
 
           {/* Close X Button */}
@@ -296,7 +355,7 @@ function DonateModalContent() {
         </div>
 
         {/* Modal Body / Scroll Container */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 no-scrollbar">
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-5 no-scrollbar">
           {!isSubmitted ? (
             /* =========================================================================
                FORM SCREEN: FREQUENCY, CAUSE, AMOUNT & DONOR DETAILS
@@ -428,51 +487,52 @@ function DonateModalContent() {
               </div>
 
               {/* 4. Donor Particulars */}
-              <div className="space-y-3 pt-1 border-t border-[#EEEEEE]">
+              <div className="space-y-3.5 pt-1 border-t border-[#EEEEEE]">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#242424] select-none pt-1">
                   Donor Particulars
                 </label>
 
-                {/* Full Name */}
-                <div>
-                  <input
-                    type="text"
-                    name="fullName"
-                    placeholder="Full Legal Name *"
-                    value={formData.fullName || ''}
-                    onChange={handleInputChange}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#242424] placeholder-gray-400 focus:outline-none transition-colors ${
-                      errors.fullName
-                        ? 'border-red-400 focus:ring-2 focus:ring-red-400/20'
-                        : 'border-[#EEEEEE] focus:border-[#FB7336] focus:ring-2 focus:ring-[#FB7336]/20'
-                    }`}
-                  />
-                  {errors.fullName && (
-                    <p className="text-[11px] text-red-500 font-semibold mt-1">{errors.fullName}</p>
-                  )}
-                </div>
+                {/* Full Name & Email Address */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <input
+                      type="text"
+                      name="fullName"
+                      placeholder="Full Legal Name *"
+                      value={formData.fullName || ''}
+                      onChange={handleInputChange}
+                      className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#242424] placeholder-gray-400 focus:outline-none transition-colors ${
+                        errors.fullName
+                          ? 'border-red-400 focus:ring-2 focus:ring-red-400/20'
+                          : 'border-[#EEEEEE] focus:border-[#FB7336] focus:ring-2 focus:ring-[#FB7336]/20'
+                      }`}
+                    />
+                    {errors.fullName && (
+                      <p className="text-[11px] text-red-500 font-semibold mt-1">{errors.fullName}</p>
+                    )}
+                  </div>
 
-                {/* Email Address */}
-                <div>
-                  <input
-                    type="email"
-                    name="email"
-                    placeholder="Email Address (for 80G receipt) *"
-                    value={formData.email || ''}
-                    onChange={handleInputChange}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#242424] placeholder-gray-400 focus:outline-none transition-colors ${
-                      errors.email
-                        ? 'border-red-400 focus:ring-2 focus:ring-red-400/20'
-                        : 'border-[#EEEEEE] focus:border-[#FB7336] focus:ring-2 focus:ring-[#FB7336]/20'
-                    }`}
-                  />
-                  {errors.email && (
-                    <p className="text-[11px] text-red-500 font-semibold mt-1">{errors.email}</p>
-                  )}
+                  <div>
+                    <input
+                      type="email"
+                      name="email"
+                      placeholder="Email Address *"
+                      value={formData.email || ''}
+                      onChange={handleInputChange}
+                      className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-[#242424] placeholder-gray-400 focus:outline-none transition-colors ${
+                        errors.email
+                          ? 'border-red-400 focus:ring-2 focus:ring-red-400/20'
+                          : 'border-[#EEEEEE] focus:border-[#FB7336] focus:ring-2 focus:ring-[#FB7336]/20'
+                      }`}
+                    />
+                    {errors.email && (
+                      <p className="text-[11px] text-red-500 font-semibold mt-1">{errors.email}</p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Phone / WhatsApp & City */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <input
                       type="tel"
@@ -503,22 +563,6 @@ function DonateModalContent() {
                   </div>
                 </div>
 
-                {/* PAN Number for 80G Tax Exemption */}
-                <div>
-                  <input
-                    type="text"
-                    name="panNumber"
-                    maxLength={10}
-                    placeholder="PAN Card Number (Optional — required for 80G tax benefit)"
-                    value={formData.panNumber || ''}
-                    onChange={handleInputChange}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] text-sm text-[#242424] uppercase placeholder-gray-400 focus:border-[#FB7336] focus:ring-2 focus:ring-[#FB7336]/20 focus:outline-none transition-colors"
-                  />
-                  <p className="text-[11px] text-[#666666] mt-1">
-                    Donations are eligible for 50% tax deduction under Section 80G of the Income Tax Act.
-                  </p>
-                </div>
-
                 {/* Checkbox */}
                 <label className="flex items-start gap-2.5 cursor-pointer pt-1 text-xs text-[#666666] select-none">
                   <input
@@ -534,6 +578,12 @@ function DonateModalContent() {
                 </label>
               </div>
 
+              {errors.submit && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-semibold">
+                  {errors.submit}
+                </div>
+              )}
+
               {/* Submit Button */}
               <div className="pt-2">
                 <Button
@@ -546,7 +596,7 @@ function DonateModalContent() {
                   {isSubmitting ? (
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 border-2 border-[#242424] border-t-transparent rounded-full animate-spin" />
-                      <span>Recording Donation Pledge...</span>
+                      <span>Processing...</span>
                     </div>
                   ) : (
                     <>
@@ -565,36 +615,43 @@ function DonateModalContent() {
             </form>
           ) : (
             /* =========================================================================
-               CONFIRMATION SCREEN: RECEIPT & INSTANT PAYMENT SUMMARY
+               CONFIRMATION SCREEN: VERIFIED RAZORPAY PAYMENT RECEIPT
                ========================================================================= */
             <div className="space-y-4 animate-in fade-in duration-300">
               {/* Top Success Banner */}
-              <div className="text-center p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
-                <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-sm">
+              <div className="text-center p-5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+                <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-sm">
                   <CheckCircle2 className="w-6 h-6 stroke-[2.2]" />
                 </div>
-                <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-emerald-950">
-                  Donation Pledge Initiated!
+                <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-xl text-emerald-950">
+                  Thank You for Your Donation!
                 </h3>
-                <p className="text-xs text-emerald-800 max-w-sm mx-auto leading-relaxed">
-                  Thank you, <span className="font-bold text-emerald-950">{receipt?.donorName || formData.fullName || 'Generous Supporter'}</span>. Your pledge reference has been generated.
+                <p className="text-xs sm:text-sm text-emerald-800 max-w-md mx-auto leading-relaxed">
+                  Thank you, <span className="font-bold text-emerald-950">{receipt?.donorName || formData.fullName || 'Generous Supporter'}</span>. Your contribution has been verified via Razorpay and recorded with ZINMATT Foundation.
                 </p>
               </div>
 
               {/* Receipt Summary Card */}
               <div className="rounded-2xl border border-[#EEEEEE] bg-[#FFF9F5] p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between border-b border-[#EEEEEE] pb-2 text-xs">
-                  <span className="text-[#666666]">Pledge Reference:</span>
-                  <span className="font-mono font-bold text-[#FB7336]">{receipt?.refId}</span>
+                <div className="flex items-center justify-between border-b border-[#EEEEEE] pb-2.5 text-xs">
+                  <span className="text-[#666666]">Razorpay Payment ID:</span>
+                  <span className="font-mono font-bold text-[#FB7336]">{receipt?.paymentId || receipt?.refId}</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                {receipt?.refId && receipt?.paymentId && (
+                  <div className="flex items-center justify-between border-b border-[#EEEEEE] pb-2 text-xs">
+                    <span className="text-[#666666]">Donation Reference:</span>
+                    <span className="font-mono font-semibold text-[#242424]">{receipt.refId}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-[#666666] block">Selected Cause:</span>
                     <span className="font-bold text-[#242424]">{receipt?.cause || cause}</span>
                   </div>
                   <div>
-                    <span className="text-[#666666] block">Contribution Amount:</span>
+                    <span className="text-[#666666] block">Amount Paid:</span>
                     <span className="font-bold text-[#FB7336] text-sm">
                       ₹{Number(receipt?.amount || amount || 0).toLocaleString('en-IN')}{' '}
                       <span className="text-[10px] font-normal text-[#666666]">
@@ -607,57 +664,9 @@ function DonateModalContent() {
                     <span className="font-medium text-[#242424] truncate block">{receipt?.email}</span>
                   </div>
                   <div>
-                    <span className="text-[#666666] block">80G Benefit:</span>
-                    <span className="text-emerald-700 font-semibold">Eligible (50% Deduction)</span>
+                    <span className="text-[#666666] block">Payment Status:</span>
+                    <span className="text-emerald-700 font-semibold">Paid &amp; Verified</span>
                   </div>
-                </div>
-              </div>
-
-              {/* Instant Transfer / UPI Quick Pay Details */}
-              <div className="rounded-2xl border border-[#EEEEEE] bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <QrCode className="w-4 h-4 text-[#FB7336]" />
-                    <span className="text-xs font-bold text-[#242424] uppercase tracking-wide">
-                      Instant UPI Transfer
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    Active VPA
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between bg-[#FFF9F5] border border-[#EEEEEE] px-3.5 py-2.5 rounded-xl">
-                  <span className="font-mono font-bold text-sm text-[#242424]">donate@zinmatt</span>
-                  <button
-                    type="button"
-                    onClick={handleCopyUpi}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#FB7336] hover:text-[#242424] transition-colors cursor-pointer select-none"
-                  >
-                    {copiedUpi ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span className="text-emerald-600">Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy VPA</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div className="pt-2 border-t border-[#EEEEEE] text-[11px] text-[#666666] space-y-1">
-                  <p>
-                    <span className="font-semibold text-[#242424]">Official Bank:</span> Axis Bank Ltd, Connaught Place Branch
-                  </p>
-                  <p>
-                    <span className="font-semibold text-[#242424]">A/C Name:</span> ZINMATT Foundation Trust
-                  </p>
-                  <p className="text-[10px] text-gray-400 italic">
-                    * Formal tax exemption receipt will be generated and dispatched automatically upon bank confirmation.
-                  </p>
                 </div>
               </div>
 

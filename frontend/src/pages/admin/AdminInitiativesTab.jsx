@@ -37,34 +37,14 @@ const DEFAULT_INITIATIVES_CONFIG = {
       'Explore how ZINMATT Foundation translates its core values into meaningful, ground-level action across education, inclusive care, elderly welfare, and environmental cleanliness.',
     primaryBtnLabel: 'Explore Initiatives',
     secondaryBtnLabel: 'Get Involved',
-    bannerImageUrl:
-      'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+    bannerImageUrl: '',
     quickJumpPills: [
       'Education Support',
       'Inclusive Child Support',
       'Elderly Welfare',
       'Clean Environment',
     ],
-    cards: [
-      {
-        id: 'hero-card-1',
-        tag: 'CORE COMMITMENTS',
-        label: '4 Strategic Focus Pillars',
-        value: '4 Core Pillars',
-        description:
-          'Education, Inclusion, Elderly Care, and Environment driving holistic grassroots change.',
-        icon: 'Sparkles',
-      },
-      {
-        id: 'hero-card-2',
-        tag: 'VERIFIED IMPACT',
-        label: 'Direct Beneficiaries Served',
-        value: '25,000+ Lives',
-        description:
-          'Measurable, verified field support directly reaching families across communities.',
-        icon: 'Award',
-      },
-    ],
+    cards: [],
   },
   educationSupport: {
     sectionTag: 'EDUCATION',
@@ -252,23 +232,9 @@ export default function AdminInitiativesTab({ showToast }) {
     }
   }, [addCardModal.isOpen]);
 
-  // Load configuration from backend on mount
+  // Load configuration from backend MongoDB on mount
   useEffect(() => {
     let isMounted = true;
-
-    // Cache load
-    try {
-      const cached = localStorage.getItem('zinmatt_initiatives_config');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && typeof parsed === 'object') {
-          setConfig((prev) => ({
-            ...prev,
-            ...parsed,
-          }));
-        }
-      }
-    } catch {}
 
     const fetchConfig = async () => {
       try {
@@ -448,33 +414,33 @@ export default function AdminInitiativesTab({ showToast }) {
     return payload;
   };
 
-  // Immediate persistence function: updates React state, saves locally, and PUTs to MongoDB
+  // Immediate persistence function: updates React state and PUTs directly to MongoDB
   const persistConfig = async (nextConfig, successMsg) => {
     setConfig(nextConfig);
 
     const payload = buildPayloadFromConfig(nextConfig);
 
-    // 1. Immediately cache locally
-    try {
-      localStorage.setItem('zinmatt_initiatives_config', JSON.stringify(payload));
-    } catch {}
-
-    // 2. Persist to MongoDB backend
     let saveSuccess = false;
+    let errorMsg = '';
     try {
       await api.put('/api/admin/initiatives-config', payload);
       saveSuccess = true;
-    } catch {
+    } catch (err1) {
       try {
         await api.put('/api/admin/initiative-config', payload);
         saveSuccess = true;
       } catch (netErr) {
-        console.warn('[Backend Save Warning - Local Saved]', netErr);
+        errorMsg = netErr.message || err1.message || 'MongoDB update failed';
+        console.error('[Backend Save Error]', netErr);
       }
     }
 
-    if (showToast && successMsg) {
-      showToast(successMsg, saveSuccess ? 'success' : 'info');
+    if (showToast) {
+      if (saveSuccess && successMsg) {
+        showToast(successMsg, 'success');
+      } else if (!saveSuccess) {
+        showToast(`Failed to save to MongoDB: ${errorMsg}`, 'error');
+      }
     }
 
     return saveSuccess;
@@ -660,9 +626,7 @@ export default function AdminInitiativesTab({ showToast }) {
           metricLabel: cardFormData.metricBadge || '1,000+ LIVES IMPACTED',
           ctaLabel: cardFormData.ctaLabel || 'Support This Cause',
           ctaLink: cardFormData.ctaLink || '/get-involved',
-          imageUrl:
-            cardFormData.imageUrl ||
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          imageUrl: cardFormData.imageUrl || '',
           icon:
             sectionKey === 'educationSupport'
               ? 'BookOpen'
@@ -969,8 +933,7 @@ export default function AdminInitiativesTab({ showToast }) {
                       alt={card.title}
                       className="w-16 h-16 rounded-xl object-cover shrink-0 border border-[#EEEEEE]"
                       onError={(e) => {
-                        e.target.src =
-                          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200';
+                        e.currentTarget.style.display = 'none';
                       }}
                     />
                     <div className="min-w-0">
@@ -2121,7 +2084,7 @@ export default function AdminInitiativesTab({ showToast }) {
                             imageUrl: e.target.value,
                           }))
                         }
-                        placeholder="https://images.unsplash.com/photo-..."
+                        placeholder="https://..."
                         className="w-full px-3.5 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-mono text-[#242424] focus:border-[#FB7336] focus:outline-none"
                       />
                       {cardFormData.imageUrl && (

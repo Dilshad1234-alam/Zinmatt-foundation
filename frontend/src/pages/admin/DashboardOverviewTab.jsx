@@ -9,9 +9,6 @@ import {
   Eye,
   CheckCircle2,
   CornerDownLeft,
-  ChevronRight,
-  Plus,
-  ArrowRight,
 } from 'lucide-react';
 
 export default function DashboardOverviewTab({
@@ -21,12 +18,6 @@ export default function DashboardOverviewTab({
   setActiveFilter,
   setSelectedRecord,
   toggleRecordStatus,
-  setIsUploadModalOpen,
-  setActiveNav,
-  donations = [],
-  galleryPhotos = [],
-  initiatives = [],
-  setEditingInitiative,
 }) {
   return (
     <>
@@ -44,13 +35,13 @@ export default function DashboardOverviewTab({
           </div>
           <div className="mt-3">
             <span className="font-['Arial',_Helvetica,_sans-serif] font-black text-2xl sm:text-3xl text-[#242424]">
-              {stats.volunteers ? stats.volunteers.toLocaleString('en-IN') : '1,248'}
+              {(stats.volunteers ?? 0).toLocaleString('en-IN')}
             </span>
           </div>
           <div className="mt-2.5">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[11px] font-semibold">
               <TrendingUp className="w-3 h-3" />
-              <span>+{stats.recentVolunteers || 24} this week</span>
+              <span>+{stats.recentVolunteers ?? 0} this week</span>
             </span>
           </div>
         </div>
@@ -67,13 +58,13 @@ export default function DashboardOverviewTab({
           </div>
           <div className="mt-3">
             <span className="font-['Arial',_Helvetica,_sans-serif] font-black text-2xl sm:text-3xl text-[#242424]">
-              {stats.coreCauses || 4}
+              {stats.coreCauses ?? 0}
             </span>
           </div>
           <div className="mt-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E8F8EE] text-[#1B8044] text-[11px] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#1B8044]" />
-              <span>All Active</span>
+              <span>{(stats.coreCauses ?? 0) > 0 ? 'All Active' : 'None Added'}</span>
             </span>
           </div>
         </div>
@@ -90,13 +81,13 @@ export default function DashboardOverviewTab({
           </div>
           <div className="mt-3">
             <span className="font-['Arial',_Helvetica,_sans-serif] font-black text-2xl sm:text-3xl text-[#242424]">
-              {stats.enquiries || 18}
+              {stats.enquiries ?? 0}
             </span>
           </div>
           <div className="mt-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF6E7] text-[#D97706] text-[11px] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#D97706]" />
-              <span>{stats.unreadEnquiries || 5} Unread</span>
+              <span>{stats.unreadEnquiries ?? 0} Unread</span>
             </span>
           </div>
         </div>
@@ -113,7 +104,7 @@ export default function DashboardOverviewTab({
           </div>
           <div className="mt-3">
             <span className="font-['Arial',_Helvetica,_sans-serif] font-black text-2xl sm:text-3xl text-[#242424]">
-              {stats.galleryMoments || 342}
+              {stats.galleryMoments ?? 0}
             </span>
           </div>
           <div className="mt-2.5">
@@ -125,10 +116,8 @@ export default function DashboardOverviewTab({
         </div>
       </div>
 
-      {/* 2. Middle Split Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left (8 Cols): Recent Volunteers & Enquiries Table */}
-        <div className="lg:col-span-8 bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+      {/* 2. Recent Volunteers & Enquiries Table */}
+      <div className="w-full bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#EEEEEE]">
             <div>
               <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg text-[#242424]">
@@ -267,194 +256,6 @@ export default function DashboardOverviewTab({
             </table>
           </div>
         </div>
-
-        {/* Right (4 Cols): Stacked Quick Actions & Recent Field Photos */}
-        <div className="lg:col-span-4 space-y-6">
-          {/* Card 1: Quick Actions */}
-          <div className="bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-            <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-              Quick Actions
-            </h3>
-            <p className="text-xs text-[#666666] mt-0.5 mb-4">
-              Frequently used shortcuts
-            </p>
-
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => setIsUploadModalOpen(true)}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] hover:border-[#FB7336]/40 hover:bg-[#FFF0E8]/50 transition-all group cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-sm">
-                    <Camera className="w-4 h-4" />
-                  </div>
-                  <span className="text-xs font-semibold text-[#242424] group-hover:text-[#FB7336] transition-colors">
-                    Upload Gallery Photos
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#888888] group-hover:translate-x-0.5 transition-transform" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveNav('donations')}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] hover:border-[#FB7336]/40 hover:bg-[#FFF0E8]/50 transition-all group cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-sm">
-                    <Heart className="w-4 h-4" />
-                  </div>
-                  <span className="text-xs font-semibold text-[#242424] group-hover:text-[#FB7336] transition-colors">
-                    Manage Donations ({donations.length})
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#888888] group-hover:translate-x-0.5 transition-transform" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveNav('contact')}
-                className="w-full flex items-center justify-between p-3 rounded-xl bg-[#FFF9F5] border border-[#EEEEEE] hover:border-[#FB7336]/40 hover:bg-[#FFF0E8]/50 transition-all group cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-sm">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <span className="text-xs font-semibold text-[#242424] group-hover:text-[#FB7336] transition-colors">
-                    Check Messages
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-[#FB7336] text-white text-[10px] font-bold">
-                    {stats.unreadEnquiries || 5} unread
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#888888] group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Card 2: Recent Field Photos */}
-          <div className="bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-                Recent Field Photos
-              </h3>
-              <button
-                type="button"
-                onClick={() => setActiveNav('gallery')}
-                className="text-xs font-semibold text-[#FB7336] hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                <span>Manage ({galleryPhotos.length})</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2.5">
-              {galleryPhotos.slice(0, 3).map((photo) => (
-                <div
-                  key={photo.id}
-                  className="relative aspect-square rounded-xl overflow-hidden border border-[#EEEEEE] group"
-                >
-                  <img
-                    src={photo.url}
-                    alt={photo.caption || photo.title || 'Field photo'}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    loading="lazy"
-                  />
-                </div>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => setIsUploadModalOpen(true)}
-                className="aspect-square rounded-xl border-2 border-dashed border-[#EEEEEE] hover:border-[#FB7336] hover:bg-[#FFF9F5] flex flex-col items-center justify-center text-[#FB7336] transition-all group cursor-pointer"
-              >
-                <Plus className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                <span className="text-[10px] font-bold mt-1">Upload</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Bottom Section — Our 4 Core Initiatives */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-lg sm:text-xl text-[#242424]">
-              Our 4 Core Initiatives
-            </h2>
-            <p className="text-xs sm:text-sm text-[#666666]">
-              Real-time field execution status across registered impact programs
-            </p>
-          </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8F8EE] text-[#1B8044] text-xs font-semibold self-start sm:self-auto">
-            <span className="w-2 h-2 rounded-full bg-[#1B8044] animate-pulse" />
-            <span>Live Progress Cycle 2025</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 w-full">
-          {initiatives.map((item) => (
-            <div
-              key={item.id}
-              className="bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:-translate-y-1 hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
-            >
-              <div className="relative h-44 overflow-hidden">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                  loading="lazy"
-                />
-                <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[#FB7336] font-bold text-[11px] shadow-sm">
-                  {item.tag}
-                </div>
-              </div>
-
-              <div className="p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <h4 className="font-['Arial',_Helvetica,_sans-serif] font-bold text-base text-[#242424]">
-                    {item.title}
-                  </h4>
-                  <p className="text-xs text-[#666666] mt-0.5">
-                    {item.subtitle}
-                  </p>
-
-                  <div className="mt-4 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#242424]">
-                      {item.beneficiaries}
-                    </span>
-                    <span className="font-bold text-[#FB7336]">
-                      {item.targetPercent}% Target
-                    </span>
-                  </div>
-
-                  <div className="mt-1.5 w-full h-2 rounded-full bg-[#F3F4F6] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] transition-all duration-500"
-                      style={{ width: `${item.targetPercent}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3 border-t border-[#F5F5F5] flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setEditingInitiative(item)}
-                    className="text-xs font-semibold text-[#FB7336] hover:text-[#e05e22] transition-colors inline-flex items-center gap-1 group cursor-pointer"
-                  >
-                    <span>Edit Initiative</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </>
   );
 }

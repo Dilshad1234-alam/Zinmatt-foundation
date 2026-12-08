@@ -46,15 +46,8 @@ export default function AdminAboutUsTab({
   const [savingSection, setSavingSection] = useState(null);
   const [savedSection, setSavedSection] = useState(null);
 
-  // Local state initialized with fallback
-  const [internalAboutConfig, setInternalAboutConfig] = useState(() => {
-    try {
-      const saved = localStorage.getItem('zinmatt_about_page_config');
-      return saved ? { ...defaultAboutConfig, ...JSON.parse(saved) } : defaultAboutConfig;
-    } catch {
-      return defaultAboutConfig;
-    }
-  });
+  // Local state initialized empty; populated live from MongoDB
+  const [internalAboutConfig, setInternalAboutConfig] = useState({});
 
   const aboutConfig = externalAboutConfig || internalAboutConfig;
   const setAboutConfig = externalSetAboutConfig || setInternalAboutConfig;
@@ -157,18 +150,18 @@ export default function AdminAboutUsTab({
           imageUrl: hero.bannerImageUrl,
         },
         vision: {
-          description: philosophyCards[0]?.description || '',
+          description:
+            philosophyCards.find((c) => String(c.title || '').toLowerCase().includes('vision'))
+              ?.description || philosophyCards[0]?.description || '',
         },
         mission: {
-          description: philosophyCards[1]?.description || '',
+          description:
+            philosophyCards.find((c) => String(c.title || '').toLowerCase().includes('mission'))
+              ?.description || philosophyCards[1]?.description || '',
         },
         pillars: pillars,
         teamMembers: teamMembers,
       };
-
-      try {
-        localStorage.setItem('zinmatt_about_page_config', JSON.stringify(payload));
-      } catch {}
 
       await api.put('/api/admin/about-config', payload);
 
@@ -178,14 +171,12 @@ export default function AdminAboutUsTab({
       }, 3500);
 
       if (showToast) {
-        showToast(`${sectionLabel} saved & live on public website!`);
+        showToast(`${sectionLabel} saved to MongoDB & live on public website!`);
       }
     } catch (err) {
-      console.warn(`[Save ${sectionKey} warning]`, err);
-      setSavedSection(sectionKey);
-      setTimeout(() => setSavedSection(null), 3000);
+      console.error(`[Save ${sectionKey} error]`, err);
       if (showToast) {
-        showToast(`${sectionLabel} saved locally. MongoDB status: ${err.message || 'offline'}`);
+        showToast(`Failed to save ${sectionLabel} to MongoDB: ${err.message || 'Server error'}`);
       }
     } finally {
       setSavingSection(null);
@@ -273,8 +264,9 @@ export default function AdminAboutUsTab({
           'Dedicated to transparent, community-first grassroots initiatives empowering vulnerable families across North India.',
         linkLabel: 'Explore Initiatives',
         linkText: 'Explore Initiatives',
-        linkTo: '/our-initiatives',
+        linkTo: '/initiatives',
         icon: 'HeartHandshake',
+        imageUrl: '',
       };
       return {
         ...prev,
@@ -437,10 +429,8 @@ export default function AdminAboutUsTab({
         metricLabel: '1,000+ Beneficiaries',
         progressLabel: '1,000+ Beneficiaries',
         progressPercent: '90%',
-        imageUrl:
-          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-        image:
-          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+        imageUrl: '',
+        image: '',
       };
       return {
         ...prev,
@@ -585,10 +575,8 @@ export default function AdminAboutUsTab({
         bullet1: '5+ Yrs Grassroots Experience',
         bullet2: 'Community Engagement Lead',
         points: ['5+ Yrs Grassroots Experience', 'Community Engagement Lead'],
-        avatarUrl:
-          'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
-        image:
-          'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=80',
+        avatarUrl: '',
+        image: '',
       };
       return {
         ...prev,
@@ -762,7 +750,7 @@ export default function AdminAboutUsTab({
                   value={hero.bannerImageUrl || ''}
                   onChange={(e) => updateHero('bannerImageUrl', e.target.value)}
                   className="w-full flex-1 px-4 py-2.5 rounded-xl border border-[#EEEEEE] bg-[#FFFDFB] text-xs font-mono text-[#242424] focus:outline-none focus:border-[#FB7336] focus:ring-1 focus:ring-[#FB7336]/20 transition-all"
-                  placeholder="https://images.unsplash.com/photo-..."
+                  placeholder="https://..."
                 />
               </div>
 
@@ -792,7 +780,7 @@ export default function AdminAboutUsTab({
                   onClick={() =>
                     updateHero(
                       'bannerImageUrl',
-                      'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200'
+                      'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner1.png'
                     )
                   }
                   className="px-3.5 py-2 rounded-xl bg-[#FFF0E8] text-[#FB7336] text-xs font-bold border border-[#FB7336]/20 hover:bg-[#FB7336] hover:text-white transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
@@ -818,7 +806,7 @@ export default function AdminAboutUsTab({
                     Section 2: Organizational Architecture (Philosophy Cards)
                   </h2>
                   <p className="text-xs text-[#666666]">
-                    Vision, Mission, Guiding Philosophy &amp; Core Principles displayed on public /about
+                    Mission, Vision, Values, Approach &amp; Promise cards displayed on public /about
                   </p>
                 </div>
               </div>
@@ -925,6 +913,28 @@ export default function AdminAboutUsTab({
                         onChange={(e) => updatePhilosophyCard(idx, 'description', e.target.value)}
                         className="w-full p-3 rounded-xl border border-[#EEEEEE] bg-white text-xs text-[#444444] resize-none focus:outline-none focus:border-[#FB7336]"
                       />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#666666]">
+                        Card Image URL (ImageKit)
+                      </label>
+                      <div className="flex items-center gap-2.5">
+                        {card.imageUrl && (
+                          <img
+                            src={card.imageUrl}
+                            alt={card.title || 'Card preview'}
+                            className="w-11 h-9 rounded-lg object-cover border border-[#EEEEEE] shrink-0"
+                          />
+                        )}
+                        <input
+                          type="text"
+                          value={card.imageUrl || ''}
+                          onChange={(e) => updatePhilosophyCard(idx, 'imageUrl', e.target.value)}
+                          placeholder="https://ik.imagekit.io/..."
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#EEEEEE] bg-white text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                        />
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1253,7 +1263,7 @@ export default function AdminAboutUsTab({
                             updatePillar(idx, 'imageUrl', e.target.value);
                           }}
                           className="w-full flex-1 px-2.5 py-1.5 rounded-lg border border-[#EEEEEE] bg-white text-xs font-mono text-[#242424]"
-                          placeholder="https://images.unsplash.com/..."
+                          placeholder="https://..."
                         />
                         <img
                           src={pillar.image || pillar.imageUrl}
@@ -1313,6 +1323,28 @@ export default function AdminAboutUsTab({
                     </div>
 
                     {/* Progress Metric */}
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#666666]">
+                        Card Image URL (ImageKit)
+                      </label>
+                      <div className="flex items-center gap-2.5">
+                        {card.imageUrl && (
+                          <img
+                            src={card.imageUrl}
+                            alt={card.title || 'Card preview'}
+                            className="w-11 h-9 rounded-lg object-cover border border-[#EEEEEE] shrink-0"
+                          />
+                        )}
+                        <input
+                          type="text"
+                          value={card.imageUrl || ''}
+                          onChange={(e) => updatePhilosophyCard(idx, 'imageUrl', e.target.value)}
+                          placeholder="https://ik.imagekit.io/..."
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#EEEEEE] bg-white text-xs text-[#242424] focus:outline-none focus:border-[#FB7336]"
+                        />
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <div>
                         <label className="text-[10px] font-semibold text-[#888888]">

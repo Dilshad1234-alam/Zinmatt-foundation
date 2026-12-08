@@ -38,6 +38,9 @@ export default function AdminLogin() {
       });
 
       if (data && data.success) {
+        if (data.token) {
+          localStorage.setItem('adminToken', data.token);
+        }
         localStorage.setItem(
           'zinmatt_admin_user',
           JSON.stringify(data.user || { email: email.trim(), name: 'ZINMATT Admin', role: 'Super Admin' })

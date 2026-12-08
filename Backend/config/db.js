@@ -167,10 +167,7 @@ const seedDefaultInitiatives = async () => {
 const seedDefaultGallery = async () => {
   try {
     const count = await GalleryItem.countDocuments();
-    if (count < 16) {
-      if (count > 0) {
-        await GalleryItem.deleteMany({});
-      }
+    if (count === 0) {
       const defaults = [
         {
           title: 'Classroom Learning Session',
@@ -682,10 +679,6 @@ const seedDefaultHomePageConfig = async () => {
     if (count === 0) {
       await HomePageConfig.create(defaultConfig);
       console.log('[Database] Seeded default Home Page configuration.');
-    } else {
-      // Keep MongoDB synchronized with the updated default format
-      await HomePageConfig.findOneAndUpdate({}, { $set: defaultConfig });
-      console.log('[Database] Synchronized Home Page configuration with defaults.');
     }
   } catch (err) {
     console.error('[Database Seed Error - HomePageConfig]', err.message);
@@ -702,37 +695,22 @@ const seedDefaultAboutPageConfig = async () => {
           'ZINMATT Foundation is committed to building a more inclusive, compassionate, and responsible society through education, care, and environmental action.',
         story:
           'ZINMATT Foundation is committed to building a more inclusive, compassionate, and responsible society through education, care, and environmental action.',
-        bannerImageUrl:
-          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
-        imageUrl:
-          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        bannerImageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner1.png',
+        imageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner1.png',
       },
       banner: {
         accentLabel: 'ABOUT ZINMATT FOUNDATION',
         headline: 'Creating Opportunities. Spreading Hope.',
         story:
           'ZINMATT Foundation is committed to building a more inclusive, compassionate, and responsible society through education, care, and environmental action.',
-        imageUrl:
-          'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+        imageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner1.png',
       },
       philosophy: {
         pillTag: 'ORGANIZATIONAL ARCHITECTURE',
-        heading: 'Our Vision, Mission & Guiding Philosophy',
+        heading: 'Our Vision, Mission & Core Pillars',
         subheading:
           'A structured blueprint balancing ambitious long-term systemic transformation with day-to-day compassion, transparency, and accountability.',
         cards: [
-          {
-            id: 'arch-vision',
-            badge: 'LONG-TERM ASPIRATION',
-            tag: 'LONG-TERM ASPIRATION',
-            title: 'Our Vision',
-            description:
-              'An equitable, compassionate society where poverty never denies a child high-quality education, elderly citizens live with cherished dignity, and communities take collective pride in ecological cleanliness.',
-            linkLabel: 'Explore Our Initiatives',
-            linkText: 'Explore Our Initiatives',
-            linkTo: '/our-initiatives',
-            icon: 'Eye',
-          },
           {
             id: 'arch-mission',
             badge: 'DAILY COMMITMENT',
@@ -742,32 +720,61 @@ const seedDefaultAboutPageConfig = async () => {
               'To deliver direct, zero-bureaucracy grassroots interventions across marginalized urban settlements and rural villages—providing free schooling, assistive visual tools, nutritious senior meals, and civic sanitation drives.',
             linkLabel: 'View Measurable Impact',
             linkText: 'View Measurable Impact',
-            linkTo: '/our-impact',
+            linkTo: '/impact',
             icon: 'Target',
+            imageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card15.png',
           },
           {
-            id: 'arch-philosophy',
-            badge: 'OPERATIONAL ETHOS',
-            tag: 'OPERATIONAL ETHOS',
-            title: 'Guiding Philosophy',
+            id: 'arch-vision',
+            badge: 'LONG-TERM ASPIRATION',
+            tag: 'LONG-TERM ASPIRATION',
+            title: 'Our Vision',
             description:
-              'Human dignity precedes all assistance. We do not offer passive charity; we partner with local communities, listen to residents first, maintain total fiscal transparency, and build sustainable self-reliance from within.',
+              'An equitable, compassionate society where poverty never denies a child high-quality education, elderly citizens live with cherished dignity, and communities take collective pride in ecological cleanliness.',
+            linkLabel: 'Explore Our Initiatives',
+            linkText: 'Explore Our Initiatives',
+            linkTo: '/initiatives',
+            icon: 'Eye',
+            imageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card14.png',
+          },
+          {
+            id: 'arch-values',
+            badge: 'CORE COMPASSION',
+            tag: 'CORE COMPASSION',
+            title: 'Our Values',
+            description:
+              'Compassion, dignity, transparency, and community ownership guiding every field decision.',
             linkLabel: 'Partner With Us',
             linkText: 'Partner With Us',
             linkTo: '/get-involved',
             icon: 'HeartHandshake',
+            imageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card13.png',
           },
           {
-            id: 'arch-principles',
-            badge: 'FOUNDATIONAL ETHICS',
-            tag: 'FOUNDATIONAL ETHICS',
-            title: 'Core Principles',
+            id: 'arch-approach',
+            badge: 'GRASSROOTS MODEL',
+            tag: 'GRASSROOTS MODEL',
+            title: 'Our Approach',
             description:
-              'Radical financial transparency, 80G compliant governance, and zero overhead compromise. Every program is audited externally to ensure direct, verified assistance reaches the families who need it most.',
+              'Working directly with local educators, volunteers, and families to build sustainable, measurable change.',
+            linkLabel: 'Explore Our Initiatives',
+            linkText: 'Explore Our Initiatives',
+            linkTo: '/initiatives',
+            icon: 'Compass',
+            imageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card8.png',
+          },
+          {
+            id: 'arch-promise',
+            badge: 'ACCOUNTABLE IMPACT',
+            tag: 'ACCOUNTABLE IMPACT',
+            title: 'Our Promise',
+            description:
+              'Responsible resource stewardship with verified ground updates and long-term community support.',
             linkLabel: 'Our Governance',
             linkText: 'Our Governance',
-            linkTo: '/get-involved',
+            linkTo: '/impact',
             icon: 'ShieldCheck',
+            imageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card12.png',
           },
         ],
       },
@@ -1113,10 +1120,6 @@ const seedDefaultAboutPageConfig = async () => {
     if (count === 0) {
       await AboutPageConfig.create(defaultAboutData);
       console.log('[Database] Seeded default About Page configuration with all 7 sections.');
-    } else {
-      // Synchronize existing config to ensure all 7 sections exist
-      await AboutPageConfig.findOneAndUpdate({}, { $set: defaultAboutData });
-      console.log('[Database] Synchronized About Page configuration with full 7 sections.');
     }
   } catch (err) {
     console.error('[Database Seed Error - AboutPageConfig]', err.message);
@@ -1345,14 +1348,27 @@ const seedDefaultImpactPageConfig = async () => {
           headline: 'Transparent Accountability, Verified Transformation.',
           subheadline:
             'Every rupee, volunteer hour, and initiative tracked with radical clarity across our grassroots centers in India.',
-          bannerImage:
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          bannerImage: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/bnnar3.png',
           alt: 'Indian community social impact and volunteer fieldwork',
         },
         displayMode: 'verified',
         counters: defaultCounters,
         actionCards: defaultActionCards,
+        missionAction: {
+          pillTag: 'WORKING ON THE GROUND',
+          heading: 'How Our Mission Translates Into Action',
+          subheading:
+            'Our foundational, grassroots actions dedicated to making immediate positive impacts on society.',
+          cards: defaultActionCards,
+        },
         quotes: defaultQuotes,
+        voicesSection: {
+          pillTag: 'VOICES FROM THE FIELD',
+          heading: 'Why This Mission Matters',
+          subheading:
+            'Real perspectives from grassroots educators, volunteers, and the families whose lives are touched every day.',
+          quotes: defaultQuotes,
+        },
         reportingControls: {
           countUpAnimation: true,
           showCommitments: false,
@@ -1361,30 +1377,6 @@ const seedDefaultImpactPageConfig = async () => {
         },
       });
       console.log('[Database] Seeded default Impact Page configuration with action cards.');
-    } else {
-      let needsSave = false;
-      if (!impactConfig.actionCards || impactConfig.actionCards.length === 0) {
-        impactConfig.actionCards = defaultActionCards;
-        needsSave = true;
-      }
-      if (!impactConfig.hero || !impactConfig.hero.headline) {
-        impactConfig.hero = {
-          accentTag: 'MEASURABLE OUTCOMES',
-          headline: 'Transparent Accountability, Verified Transformation.',
-          subheadline:
-            'Every rupee, volunteer hour, and initiative tracked with radical clarity across our grassroots centers in India.',
-          bannerImage:
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-          alt: 'Indian community social impact and volunteer fieldwork',
-        };
-        needsSave = true;
-      }
-      if (needsSave) {
-        impactConfig.markModified('actionCards');
-        impactConfig.markModified('hero');
-        await impactConfig.save();
-        console.log('[Database] Synchronized Impact Page action cards & hero.');
-      }
     }
   } catch (err) {
     console.error('[Database Seed Error - ImpactPageConfig]', err.message);
@@ -1519,8 +1511,7 @@ const seedDefaultGetInvolvedConfig = async () => {
           headline: 'Stand Beside Communities That Need You Most',
           description:
             'Real social change starts when dedicated individuals, student volunteers, and responsible institutions take action together.',
-          bannerImage:
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          bannerImage: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner4.png',
           alt: 'Volunteers and community gathering in India',
         },
         helpWays: defaultHelpWays,
@@ -1570,8 +1561,7 @@ const seedDefaultGetInvolvedConfig = async () => {
           headline: 'Stand Beside Communities That Need You Most',
           description:
             'Real social change starts when dedicated individuals, student volunteers, and responsible institutions take action together.',
-          bannerImage:
-            'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
+          bannerImage: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner4.png',
           alt: 'Volunteers and community gathering in India',
         };
         needsSave = true;
@@ -2506,32 +2496,69 @@ const seedDefaultGalleryPageConfig = async () => {
   try {
     const count = await GalleryPageConfig.countDocuments();
     if (count === 0) {
-      const defaultPinned = [
+      const defaultSnapshots = [
         {
-          id: 'pin-1',
-          title: 'Learning & Book Distribution Drive',
+          id: 'snap-1',
+          badge: 'FIELD OUTREACH',
           category: 'Education',
-          thumbnail:
-            'https://images.pexels.com/photos/8471835/pexels-photo-8471835.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          title: 'Learning & Book Distribution Drive',
+          description:
+            'Equipped over 800 rural primary students with curriculum books, stationery, and learning materials.',
+          location: 'Verified Activity Outpost',
+          imageUrl: '',
         },
         {
-          id: 'pin-2',
-          title: 'Senior Care & Warm Meals Drive',
+          id: 'snap-2',
+          badge: 'FIELD OUTREACH',
           category: 'Elderly Care',
-          thumbnail:
-            'https://images.pexels.com/photos/7551617/pexels-photo-7551617.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          title: 'Senior Care & Warm Meals Drive',
+          description:
+            'Weekly companionship routines, medical screenings, and home-delivered nutrition for vulnerable elders.',
+          location: 'Verified Activity Outpost',
+          imageUrl: '',
         },
         {
-          id: 'pin-3',
-          title: 'Green Community Plantation Drive',
+          id: 'snap-3',
+          badge: 'FIELD OUTREACH',
           category: 'Cleanliness Drives',
-          thumbnail:
-            'https://images.pexels.com/photos/7656742/pexels-photo-7656742.jpeg?auto=compress&cs=tinysrgb&w=1200',
+          title: 'Green Community Plantation Drive',
+          description:
+            'Revitalizing public parks and riverbanks across neighborhood outposts through weekly clean-ups.',
+          location: 'Verified Activity Outpost',
+          imageUrl: '',
         },
       ];
 
       await GalleryPageConfig.create({
-        pinnedPhotos: defaultPinned,
+        hero: {
+          tag: 'PHOTO GALLERY & COMMUNITY MOMENTS',
+          headline: 'Stories & Moments of Change.',
+          subheadline:
+            'Glimpses of our community engagement across free education, inclusive learning, elderly care, and environmental cleanliness.',
+          bannerImageUrl: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner3.png',
+        },
+        categories: [
+          'Education',
+          'Inclusive Learning',
+          'Elderly Care',
+          'Cleanliness Drives',
+          'Volunteers',
+        ],
+        snapshotsSection: {
+          pillTag: 'COMMUNITY HIGHLIGHTS',
+          heading: 'Snapshots From the Field',
+          subheading:
+            'Key ground-level milestones and heartfelt engagements captured across our active hubs.',
+          cards: defaultSnapshots.map((s) => ({ ...s, image: s.imageUrl || '' })),
+        },
+        snapshotsInitialized: true,
+        bottomCta: {
+          heading: 'Together, We Can Make a Difference.',
+          description:
+            'Small actions can create meaningful change. Join ZINMATT Foundation in building a future where education, care, and civic environment are accessible to everyone.',
+          buttonLabel: 'Join Our Mission',
+          buttonRoute: '/get-involved',
+        },
         guidelines: {
           consentVerified: true,
           autoWebpOptimization: true,

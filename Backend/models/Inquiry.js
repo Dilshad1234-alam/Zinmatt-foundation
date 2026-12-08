@@ -31,8 +31,18 @@ const inquirySchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Pending', 'Replied', 'Resolved'],
-      default: 'Pending',
+      enum: [
+        'unread',
+        'read',
+        'replied',
+        'archived',
+        'Pending',
+        'Unread',
+        'Replied',
+        'Resolved',
+        'Archived',
+      ],
+      default: 'unread',
     },
   },
   {
