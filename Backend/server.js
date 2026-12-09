@@ -98,8 +98,8 @@ app.use(cookieParser());
 
 // Database readiness guard for all incoming API routes
 app.use(async (req, res, next) => {
-  // Allow health check and root landing without DB blocking
-  if (req.path === '/api/health' || req.path === '/' || req.path === '/health') {
+  // Allow static frontend, SPA routes, and health checks without DB blocking
+  if (!req.path.startsWith('/api') || req.path === '/api/health') {
     return next();
   }
 
@@ -130,24 +130,24 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Root Welcome
-app.get('/', (req, res) => {
-  return res.send(
-    '<div style="font-family:sans-serif;padding:40px;text-align:center;"><h2>ZINMATT Foundation Backend API</h2><p>Server is running on port ' +
-      PORT +
-      '</p></div>'
-  );
+// 5. Serve Built React Frontend (frontend/dist) & SPA Fallback
+const frontendDistPath = path.resolve(__dirname, '../frontend/dist');
+app.use(express.static(frontendDistPath));
+
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) return next();
+  return res.sendFile(path.join(frontendDistPath, 'index.html'));
 });
 
-// 5. 404 Route Handler
-app.use((req, res) => {
+// 6. API 404 Route Handler
+app.use('/api', (req, res) => {
   return res.status(404).json({
     success: false,
     message: `API route not found: ${req.method} ${req.originalUrl}`,
   });
 });
 
-// 6. Global Error Handler
+// 7. Global Error Handler
 app.use((err, req, res, next) => {
   console.error('[Global Server Error]', err);
   return res.status(err.status || 500).json({
