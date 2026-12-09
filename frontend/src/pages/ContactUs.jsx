@@ -15,7 +15,6 @@ import {
   AlertCircle,
   ShieldCheck,
   MessageSquare,
-  Sparkles,
   Instagram,
   Linkedin,
   Youtube,
@@ -342,8 +341,7 @@ export default function ContactUs() {
                     },
                   }}
                 >
-                  <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FB7336] text-white text-xs font-bold uppercase tracking-wider shadow-md">
-                    <Sparkles className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#FB7336] text-white text-xs font-bold uppercase tracking-wider shadow-md">
                     <span>{heroCfg.pillTag}</span>
                   </span>
                 </motion.div>

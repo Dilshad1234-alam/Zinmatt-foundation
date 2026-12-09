@@ -678,13 +678,7 @@ router.delete('/initiatives/:id', adminAuth, async (req, res) => {
 const getAdminInitiativeConfigHandler = async (req, res) => {
   try {
     await ensureDbConnected();
-    let config = await InitiativePageConfig.findOne();
-    if (!config) {
-      const allInitiatives = await Initiative.find().sort({ createdAt: 1 });
-      config = await InitiativePageConfig.create({
-        initiatives: allInitiatives,
-      });
-    }
+    const config = await InitiativePageConfig.ensureInitiativesConfig();
     return res.status(200).json({ success: true, config });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -699,57 +693,34 @@ const putAdminInitiativeConfigHandler = async (req, res) => {
     delete updateData.__v;
     delete updateData.createdAt;
     updateData.updatedAt = new Date();
+    updateData.heroSeeded = true;
+    updateData.heroMetricsSeeded = true;
+    updateData.coreInitiativesSeeded = true;
+    updateData.systemicSeeded = true;
+    updateData.miniStatsSeeded = true;
+    updateData.quoteSeeded = true;
+    updateData.bentoSeeded = true;
+    updateData.bottomCtaSeeded = true;
 
-    let config = await InitiativePageConfig.findOne();
-    if (!config) {
-      config = await InitiativePageConfig.create(updateData);
-    } else {
-      config.set(updateData);
-      config.markModified('hero');
-      config.markModified('educationSupport');
-      config.markModified('inclusiveChildSupport');
-      config.markModified('elderlyWelfare');
-      config.markModified('cleanEnvironment');
-      config.markModified('systemicDelivery');
-      config.markModified('methodology');
-      config.markModified('getInvolved');
-      config.markModified('impactHighlights');
-      config.markModified('bottomCta');
-      config.markModified('categories');
-      config.markModified('coreInitiatives');
-      await config.save();
-    }
+    const config = await InitiativePageConfig.ensureInitiativesConfig();
+    Object.keys(updateData).forEach((key) => {
+      config.set(key, updateData[key]);
+    });
 
-    // If coreInitiatives or initiatives array is passed, sync them into Initiative collection
-    const initsToSync =
-      (req.body.coreInitiatives && req.body.coreInitiatives.initiatives) ||
-      req.body.initiatives;
-    if (initsToSync && Array.isArray(initsToSync)) {
-      for (const item of initsToSync) {
-        if (item._id || item.id) {
-          const matchId = String(item._id || item.id);
-          if (mongoose.Types.ObjectId.isValid(matchId)) {
-            await Initiative.findByIdAndUpdate(matchId, {
-              title: item.title,
-              subtitle: item.subtitle,
-              badge: item.badge,
-              category: item.category,
-              description: item.description,
-              bulletPoints: item.bulletPoints,
-              metricLabel: item.metricLabel,
-              goalPercent: item.goalPercent,
-              targetPercent: item.targetPercent || item.goalPercent,
-              imageUrl: item.imageUrl,
-              tag: item.tag,
-              visible: item.visible,
-              status: item.status,
-              icon: item.icon,
-              ctaLabel: item.ctaLabel,
-            });
-          }
-        }
+    [
+      'hero',
+      'coreInitiatives',
+      'systemicDelivery',
+      'quoteSection',
+      'bentoSection',
+      'bottomCta',
+    ].forEach((field) => {
+      if (updateData[field] !== undefined) {
+        config.markModified(field);
       }
-    }
+    });
+
+    await config.save();
 
     return res.status(200).json({
       success: true,
@@ -776,10 +747,7 @@ router.put('/initiatives-config', adminAuth, putAdminInitiativeConfigHandler);
  */
 router.get('/home-config', adminAuth, async (req, res) => {
   try {
-    let config = await HomePageConfig.findOne();
-    if (!config) {
-      config = await HomePageConfig.create({});
-    }
+    const config = await HomePageConfig.ensureHomeConfig();
     return res.status(200).json({ success: true, config });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -793,6 +761,13 @@ router.put('/home-config', adminAuth, async (req, res) => {
     delete updateData.__v;
     delete updateData.createdAt;
     updateData.updatedAt = new Date();
+    updateData.impactStripSeeded = true;
+    updateData.initiativesSeeded = true;
+    updateData.coreMetricsSeeded = true;
+    updateData.coreValuesSeeded = true;
+    updateData.storiesSeeded = true;
+    updateData.testimonialsSeeded = true;
+    updateData.bentoSeeded = true;
 
     if (updateData.initiativesShowcase && Array.isArray(updateData.initiativesShowcase.photoStrip)) {
       updateData.initiativesShowcase = {
@@ -803,20 +778,29 @@ router.put('/home-config', adminAuth, async (req, res) => {
       };
     }
 
-    let config = await HomePageConfig.findOne();
-    if (!config) {
-      config = new HomePageConfig(updateData);
-    } else {
-      Object.keys(updateData).forEach((key) => {
-        config.set(key, updateData[key]);
-      });
-      if (updateData.initiativesShowcase) {
-        config.markModified('initiativesShowcase');
+    const config = await HomePageConfig.ensureHomeConfig();
+    Object.keys(updateData).forEach((key) => {
+      config.set(key, updateData[key]);
+    });
+
+    [
+      'hero',
+      'impactStrip',
+      'aboutPreview',
+      'initiativesShowcase',
+      'coreValues',
+      'storiesSection',
+      'testimonialsSection',
+      'bentoDonateSection',
+      'getInvolvedSection',
+      'trustStrip',
+      'sectionOrder',
+    ].forEach((field) => {
+      if (updateData[field] !== undefined) {
+        config.markModified(field);
       }
-      if (updateData.sectionOrder) {
-        config.markModified('sectionOrder');
-      }
-    }
+    });
+
     await config.save();
 
     return res.status(200).json({
@@ -835,10 +819,7 @@ router.put('/home-config', adminAuth, async (req, res) => {
  */
 router.get('/about-config', adminAuth, async (req, res) => {
   try {
-    let config = await AboutPageConfig.findOne();
-    if (!config) {
-      config = await AboutPageConfig.create({});
-    }
+    const config = await AboutPageConfig.ensureAboutConfig();
     return res.status(200).json({ success: true, config });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -852,12 +833,36 @@ router.put('/about-config', adminAuth, async (req, res) => {
     delete updateData.__v;
     delete updateData.createdAt;
     updateData.updatedAt = new Date();
+    updateData.heroSeeded = true;
+    updateData.philosophySeeded = true;
+    updateData.milestonesSeeded = true;
+    updateData.actionPillarsSeeded = true;
+    updateData.governanceSeeded = true;
+    updateData.teamSeeded = true;
+    updateData.bottomCtaSeeded = true;
 
-    const config = await AboutPageConfig.findOneAndUpdate(
-      {},
-      updateData,
-      { new: true, upsert: true, setDefaultsOnInsert: true }
-    );
+    const config = await AboutPageConfig.ensureAboutConfig();
+    Object.keys(updateData).forEach((key) => {
+      config.set(key, updateData[key]);
+    });
+
+    [
+      'hero',
+      'philosophy',
+      'milestonesSection',
+      'actionPillarsSection',
+      'governance',
+      'teamSection',
+      'bottomCta',
+      'visibility',
+    ].forEach((field) => {
+      if (updateData[field] !== undefined) {
+        config.markModified(field);
+      }
+    });
+
+    await config.save();
+
     return res.status(200).json({
       success: true,
       message: 'About Page configuration updated successfully in MongoDB.',

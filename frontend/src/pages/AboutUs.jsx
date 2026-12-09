@@ -34,16 +34,11 @@ const SMOOTH_EASE = [0.22, 1, 0.36, 1];
 
 const EMPTY_ABOUT_CONFIG = {
   hero: {},
-  banner: {},
   philosophy: { cards: [] },
-  vision: {},
-  mission: {},
   milestonesSection: { milestones: [] },
   actionPillarsSection: { pillars: [] },
-  pillars: [],
-  governance: { complianceCards: [] },
+  governance: { segments: [], complianceCards: [] },
   teamSection: { teamMembers: [] },
-  teamMembers: [],
   bottomCta: {},
   visibility: [],
 };
@@ -108,39 +103,10 @@ function getInitials(name = '') {
     .join('');
 }
 
-function mergeArrayPreferRealImages(primaryList = [], secondaryList = [], urlField = 'imageUrl') {
-  const primary = Array.isArray(primaryList) ? primaryList : [];
-  const secondary = Array.isArray(secondaryList) ? secondaryList : [];
-  if (!primary.length && !secondary.length) return [];
-  if (!primary.length) return secondary;
-  if (!secondary.length) return primary;
-
-  const primaryHasStock = primary.some((item) => !isCleanPhotoUrl(item?.[urlField]));
-  const secondaryAllClean = secondary.every((item) => isCleanPhotoUrl(item?.[urlField]));
-
-  if (primaryHasStock && secondaryAllClean && secondary.length >= primary.length) {
-    return secondary;
-  }
-
-  return primary.map((item, idx) => {
-    if (isCleanPhotoUrl(item?.[urlField])) return item;
-    const match =
-      secondary.find(
-        (s) =>
-          (item?.id && s?.id === item.id) ||
-          (item?.title && s?.title === item.title) ||
-          (item?.name && s?.name === item.name)
-      ) || secondary[idx];
-    if (match && isCleanPhotoUrl(match?.[urlField])) {
-      return { ...item, [urlField]: match[urlField] };
-    }
-    return item;
-  });
-}
-
 function TeamPortraitCard({ member, idx }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const avatarSrc = isCleanPhotoUrl(member?.avatarUrl) ? member.avatarUrl : '';
+  const rawAvatar = typeof member?.avatarUrl === 'string' ? member.avatarUrl.trim() : '';
+  const avatarSrc = rawAvatar || (typeof member?.image === 'string' ? member.image.trim() : '');
   const showImage = Boolean(avatarSrc) && !imgFailed;
 
   return (
@@ -162,12 +128,12 @@ function TeamPortraitCard({ member, idx }) {
         />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#2C2521] to-[#1A1614] p-5 text-center">
-          <div className="w-16 h-16 rounded-full bg-[#FFEAD0] text-[#FB7336] font-['Arial',_Helvetica,_sans-serif] font-bold text-xl flex items-center justify-center shadow-inner mb-2">
+          <div className="w-20 h-20 rounded-full bg-[#FFEAD0] text-[#FB7336] font-['Arial',_Helvetica,_sans-serif] font-bold text-2xl flex items-center justify-center shadow-inner mb-2">
             {getInitials(member?.name)}
           </div>
-          {member?.badge && (
+          {member?.locationTag && (
             <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[#FCC241] text-[10px] font-semibold uppercase tracking-wider">
-              {member.badge}
+              {member.locationTag}
             </span>
           )}
         </div>
@@ -179,9 +145,9 @@ function TeamPortraitCard({ member, idx }) {
       />
 
       <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 text-left">
-        {member?.department && (
+        {member?.locationTag && showImage && (
           <span className="inline-block mb-1.5 px-2 py-0.5 rounded-full bg-[#FB7336]/90 text-white text-[10px] font-bold uppercase tracking-wider">
-            {member.department}
+            {member.locationTag}
           </span>
         )}
         <h3 className="font-['Arial',_Helvetica,_sans-serif] text-xl font-bold text-white leading-snug">
@@ -223,7 +189,6 @@ function EditorialPhotoFrame({ src, alt, className = '', aspectClass = 'aspect-[
 
 export default function AboutUs() {
   const [aboutConfig, setAboutConfig] = useState(EMPTY_ABOUT_CONFIG);
-  const [fieldPhotos, setFieldPhotos] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activePillarIdx, setActivePillarIdx] = useState(0);
   const [activePolicyIdx, setActivePolicyIdx] = useState(0);
@@ -251,22 +216,14 @@ export default function AboutUs() {
     };
   }, []);
 
-  // Fetch MongoDB aboutConfig (+ optional ZINMATT ImageKit field photos from home-config)
+  // Fetch live MongoDB AboutPageConfig strictly from /api/about-config
   useEffect(() => {
     let isMounted = true;
     const loadPageData = async () => {
       try {
-        const [aboutRes, homeRes] = await Promise.allSettled([
-          api.get('/api/about-config'),
-          api.get('/api/home-config'),
-        ]);
-
+        const res = await api.get('/api/about-config');
         if (!isMounted) return;
-
-        const aboutPayload =
-          aboutRes.status === 'fulfilled'
-            ? aboutRes.value?.config || aboutRes.value || {}
-            : {};
+        const aboutPayload = res?.config || res || {};
 
         setAboutConfig({
           ...EMPTY_ABOUT_CONFIG,
@@ -297,32 +254,6 @@ export default function AboutUs() {
             ...(aboutPayload.bottomCta || {}),
           },
         });
-
-        // Build clean ZINMATT ImageKit editorial photo list exclusively from MongoDB records
-        const homePayload =
-          homeRes.status === 'fulfilled'
-            ? homeRes.value?.config || homeRes.value || {}
-            : {};
-
-        const collectedPhotos = [
-          ...(Array.isArray(aboutPayload.pillars)
-            ? aboutPayload.pillars.map((p) => p?.imageUrl)
-            : []),
-          ...(Array.isArray(aboutPayload.actionPillarsSection?.pillars)
-            ? aboutPayload.actionPillarsSection.pillars.map((p) => p?.imageUrl)
-            : []),
-          ...(Array.isArray(homePayload.aboutPreview?.archImages)
-            ? homePayload.aboutPreview.archImages
-            : []),
-          ...(Array.isArray(homePayload.initiativesShowcase?.photoStrip)
-            ? homePayload.initiativesShowcase.photoStrip
-            : []),
-          aboutPayload.hero?.bannerImageUrl ||
-            aboutPayload.hero?.imageUrl ||
-            aboutPayload.banner?.imageUrl,
-        ].filter(isCleanPhotoUrl);
-
-        setFieldPhotos([...new Set(collectedPhotos)]);
       } catch (err) {
         console.error('[AboutUs] Failed to load page config:', err);
       } finally {
@@ -344,102 +275,42 @@ export default function AboutUs() {
     return found ? found.enabled !== false : true;
   };
 
-  // Hero & Founding Story accessors
+  // Strict MongoDB Section Accessors
   const hero = aboutConfig.hero || {};
-  const banner = aboutConfig.banner || {};
-  const heroAccentLabel = hero.accentLabel || banner.accentLabel || '';
-  const heroHeadline = hero.headline || banner.headline || '';
-  const heroSubheadline = hero.subheadline || banner.story || '';
-  const heroStory = hero.story || '';
-  const heroBannerUrl =
-    hero.bannerImageUrl || hero.imageUrl || banner.imageUrl || '';
-  const { primary: headlinePrimary, accent: headlineAccent } =
-    splitHeadlineAccent(heroHeadline);
+  const heroAccentLabel = hero.accentLabel || '';
+  const heroHeadline = hero.headline || '';
+  const heroHighlight = hero.highlightText || '';
+  const heroSubheadline = hero.subheadline || '';
+  const heroBannerUrl = hero.bannerImageUrl || hero.imageUrl || '';
+  const storyPhoto = hero.storyBannerUrl || heroBannerUrl || '';
+  const { primary: headlinePrimary, accent: headlineAccent } = heroHighlight
+    ? { primary: heroHeadline, accent: heroHighlight }
+    : splitHeadlineAccent(heroHeadline);
 
-  // Mission & Vision accessors
   const philosophy = aboutConfig.philosophy || {};
   const philosophyCards = Array.isArray(philosophy.cards) ? philosophy.cards : [];
-  const missionCard = philosophyCards.find((c) =>
-    String(c?.title || '').toLowerCase().includes('mission')
-  );
-  const visionCard = philosophyCards.find((c) =>
-    String(c?.title || '').toLowerCase().includes('vision')
-  );
-  const extraPhilosophyCards = philosophyCards.filter(
-    (c) => c !== missionCard && c !== visionCard
-  );
 
-  const missionText =
-    missionCard?.description || aboutConfig.mission?.description || '';
-  const visionText =
-    visionCard?.description || aboutConfig.vision?.description || '';
-
-  // Pillars & Milestones accessors (preserving ImageKit URLs)
   const actionPillarsSection = aboutConfig.actionPillarsSection || {};
-  const pillars = mergeArrayPreferRealImages(
-    actionPillarsSection.pillars,
-    aboutConfig.pillars,
-    'imageUrl'
-  );
+  const pillars = Array.isArray(actionPillarsSection.pillars) ? actionPillarsSection.pillars : [];
+
   const milestonesSection = aboutConfig.milestonesSection || {};
-  const milestones = Array.isArray(milestonesSection.milestones)
-    ? milestonesSection.milestones
-    : [];
+  const milestones = Array.isArray(milestonesSection.milestones) ? milestonesSection.milestones : [];
 
-  // Team accessors (preserving ImageKit URLs)
   const teamSection = aboutConfig.teamSection || {};
-  const teamMembers = mergeArrayPreferRealImages(
-    teamSection.teamMembers,
-    aboutConfig.teamMembers,
-    'avatarUrl'
-  );
+  const teamMembers = Array.isArray(teamSection.teamMembers) ? teamSection.teamMembers : [];
 
-  // Governance & Compliance
   const governance = aboutConfig.governance || {};
-  const complianceCards = Array.isArray(governance.complianceCards)
-    ? governance.complianceCards
-    : [];
-
-  // Bottom CTA
+  const complianceCards = Array.isArray(governance.complianceCards) ? governance.complianceCards : [];
   const bottomCta = aboutConfig.bottomCta || {};
 
-  // Dynamic photo slots from MongoDB ZINMATT photography pool
-  const storyPhoto =
-    fieldPhotos[3] || fieldPhotos[0] || heroBannerUrl || '';
-  const missionPhoto =
-    (isCleanPhotoUrl(missionCard?.imageUrl) && missionCard.imageUrl) ||
-    fieldPhotos[0] ||
-    storyPhoto;
-  const visionPhoto =
-    (isCleanPhotoUrl(visionCard?.imageUrl) && visionCard.imageUrl) ||
-    fieldPhotos[1] ||
-    fieldPhotos[0] ||
-    storyPhoto;
   const activePillar = pillars[activePillarIdx] || pillars[0];
-  const activePillarPhoto =
-    (isCleanPhotoUrl(activePillar?.imageUrl) && activePillar.imageUrl) ||
-    fieldPhotos[2] ||
-    missionPhoto;
-  const governancePhoto =
-    fieldPhotos[4] || fieldPhotos[2] || fieldPhotos[1] || storyPhoto;
+  const activePillarPhoto = activePillar?.imageUrl || actionPillarsSection.featureImageUrl || '';
+  const governancePhoto = governance.featureImageUrl || '';
 
-  const allocationItems = [
-    {
-      label: 'Direct Program Aid',
-      percent: Number(governance.directAidPercent ?? 0),
-      color: 'bg-[#FB7336]',
-    },
-    {
-      label: 'Field Operations',
-      percent: Number(governance.fieldOpsPercent ?? 0),
-      color: 'bg-[#FCC241]',
-    },
-    {
-      label: 'Core Administration',
-      percent: Number(governance.adminPercent ?? 0),
-      color: 'bg-[#242424]',
-    },
-  ].filter((item) => item.percent > 0);
+  const allocationItems =
+    Array.isArray(governance.segments) && governance.segments.length > 0
+      ? governance.segments.filter((s) => Number(s.percent) > 0)
+      : [];
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#242424] font-['Inter',_sans-serif] overflow-x-clip">
@@ -495,8 +366,7 @@ export default function AboutUs() {
                       },
                     }}
                   >
-                    <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FB7336] text-white text-xs font-bold uppercase tracking-wider shadow-md">
-                      <Sparkles className="w-3.5 h-3.5" />
+                    <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#FB7336] text-white text-xs font-bold uppercase tracking-wider shadow-md">
                       <span>{heroAccentLabel}</span>
                     </span>
                   </motion.div>
@@ -546,7 +416,7 @@ export default function AboutUs() {
               </div>
             ) : (
               <div className="max-w-5xl mx-auto space-y-7 md:space-y-9">
-                {(heroSubheadline || heroStory) && (
+                {heroSubheadline && (
                   <motion.div
                     initial={{ opacity: 0, y: 22 }}
                     whileInView={{ opacity: 1, y: 0 }}
@@ -554,16 +424,9 @@ export default function AboutUs() {
                     transition={{ duration: 0.65, ease: SMOOTH_EASE }}
                     className="max-w-3xl mx-auto text-center space-y-4"
                   >
-                    {heroSubheadline && (
-                      <p className="text-lg sm:text-xl font-medium text-[#242424] leading-relaxed">
-                        {heroSubheadline}
-                      </p>
-                    )}
-                    {heroStory && heroStory !== heroSubheadline && (
-                      <p className="text-base sm:text-lg text-[#242424]/75 leading-relaxed">
-                        {heroStory}
-                      </p>
-                    )}
+                    <p className="text-lg sm:text-xl font-medium text-[#242424] leading-relaxed">
+                      {heroSubheadline}
+                    </p>
                   </motion.div>
                 )}
 
@@ -589,53 +452,31 @@ export default function AboutUs() {
         {/* ================================================================
             3. ALTERNATING MISSION, VISION & CORE PILLARS SPLIT ROWS
            ================================================================ */}
-        {isSectionVisible('vision_mission') && (philosophyCards.length > 0 || missionText || visionText) && (
-          <section className="bg-[#FFF9F5] py-10 md:py-12 border-y border-[#FFEAD0]/70">
-            <Container className="space-y-10 lg:space-y-12">
-              {(philosophyCards.length > 0
-                ? philosophyCards
-                : [
-                    ...(missionText
-                      ? [
-                          {
-                            id: 'fallback-mission',
-                            tag: 'DAILY COMMITMENT',
-                            title: 'Our Mission',
-                            description: missionText,
-                            imageUrl: missionPhoto,
-                            icon: 'Target',
-                          },
-                        ]
-                      : []),
-                    ...(visionText
-                      ? [
-                          {
-                            id: 'fallback-vision',
-                            tag: 'LONG-TERM ASPIRATION',
-                            title: 'Our Vision',
-                            description: visionText,
-                            imageUrl: visionPhoto,
-                            icon: 'Eye',
-                          },
-                        ]
-                      : []),
-                  ]
-              ).map((card, idx) => {
+        {isSectionVisible('vision_mission') && philosophyCards.length > 0 && (
+          <section className="bg-[#FFF9F5] py-5 md:py-6 border-y border-[#FFEAD0]/70">
+            <Container className="space-y-6 lg:space-y-8">
+              {philosophyCards.map((card, idx) => {
                 const isPhotoLeft = idx % 2 === 1;
                 const CardIcon = resolveIcon(
                   card?.icon,
                   idx === 0 ? Target : idx === 1 ? Eye : Compass
                 );
-                const cardPhoto =
-                  (isCleanPhotoUrl(card?.imageUrl) && card.imageUrl) ||
-                  fieldPhotos[idx % Math.max(fieldPhotos.length, 1)] ||
-                  storyPhoto;
+                const cardPhoto = card?.imageUrl || '';
 
                 const rawTitle = String(card?.title || '').trim();
-                const words = rawTitle.split(/\s+/);
-                const titleFirst = words.length > 1 ? words[0] : rawTitle;
-                const titleRest = words.length > 1 ? words.slice(1).join(' ') : '';
-                const linkLabel = card?.linkText || card?.linkLabel;
+                const hw = String(card?.highlightWord || '').trim();
+                let titleFirst = rawTitle;
+                let titleRest = '';
+                if (hw && rawTitle.toLowerCase().includes(hw.toLowerCase())) {
+                  const pos = rawTitle.toLowerCase().indexOf(hw.toLowerCase());
+                  titleFirst = rawTitle.slice(0, pos).trim();
+                  titleRest = rawTitle.slice(pos, pos + hw.length);
+                } else {
+                  const words = rawTitle.split(/\s+/);
+                  titleFirst = words.length > 1 ? words[0] : rawTitle;
+                  titleRest = words.length > 1 ? words.slice(1).join(' ') : '';
+                }
+                const linkLabel = card?.linkLabel || card?.linkText;
 
                 return (
                   <div
@@ -703,8 +544,8 @@ export default function AboutUs() {
             4. "TOGETHER, WE BUILD LASTING IMPACT" — INTERACTIVE ACCORDION + FEATURE PHOTO
            ================================================================ */}
         {isSectionVisible('core_values') && (pillars.length > 0 || milestones.length > 0) && (
-          <section className="bg-white py-10 md:py-12">
-            <Container className="space-y-8 md:space-y-10">
+          <section className="bg-white py-5 md:py-6">
+            <Container className="space-y-6">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -718,21 +559,25 @@ export default function AboutUs() {
                     <span>{actionPillarsSection.pillTag}</span>
                   </span>
                 )}
-                <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424] leading-tight">
-                  {actionPillarsSection.heading ? (
-                    <>
-                      {splitHeadlineAccent(actionPillarsSection.heading).primary}{' '}
-                      <span className="text-[#FB7336] italic">
-                        {splitHeadlineAccent(actionPillarsSection.heading).accent}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      Together, We Build{' '}
-                      <span className="text-[#FB7336] italic">Lasting Impact</span>
-                    </>
-                  )}
-                </h2>
+                {(actionPillarsSection.heading || actionPillarsSection.accentHighlight) && (
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424] leading-tight">
+                    {actionPillarsSection.accentHighlight ? (
+                      <>
+                        {actionPillarsSection.heading}{' '}
+                        <span className="text-[#FB7336] italic">
+                          {actionPillarsSection.accentHighlight}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {splitHeadlineAccent(actionPillarsSection.heading).primary}{' '}
+                        <span className="text-[#FB7336] italic">
+                          {splitHeadlineAccent(actionPillarsSection.heading).accent}
+                        </span>
+                      </>
+                    )}
+                  </h2>
+                )}
                 {actionPillarsSection.subheading && (
                   <p className="text-base sm:text-lg text-[#242424]/75 leading-relaxed">
                     {actionPillarsSection.subheading}
@@ -751,13 +596,16 @@ export default function AboutUs() {
                     className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#FB7336] to-[#FF9514] p-5 sm:p-6 text-white shadow-xl flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
-                      <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-[#FFEAD0] text-[11px] font-bold uppercase tracking-wider">
-                        {milestonesSection.highlightPill || 'GRASSROOTS PILLARS'}
-                      </span>
-                      <p className="text-sm text-white/95 font-medium leading-relaxed">
-                        {actionPillarsSection.subheading ||
-                          'Every initiative combines community ownership, volunteer energy, and measurable outcomes.'}
-                      </p>
+                      {actionPillarsSection.cardBadge && (
+                        <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-[#FFEAD0] text-[11px] font-bold uppercase tracking-wider">
+                          {actionPillarsSection.cardBadge}
+                        </span>
+                      )}
+                      {actionPillarsSection.cardIntro && (
+                        <p className="text-sm text-white/95 font-medium leading-relaxed">
+                          {actionPillarsSection.cardIntro}
+                        </p>
+                      )}
                     </div>
 
                     <div className="divide-y divide-white/20 border-t border-white/20">
@@ -935,8 +783,8 @@ export default function AboutUs() {
             5. "OUR LEADERSHIP / TEAM" — 3-COLUMN EDITORIAL PORTRAIT GRID
            ================================================================ */}
         {isSectionVisible('team_leadership') && (
-          <section className="bg-[#FFF9F5] py-10 md:py-12 border-y border-[#FFEAD0]/70">
-            <Container className="space-y-8 md:space-y-10">
+          <section className="bg-[#FFF9F5] py-5 md:py-6 border-y border-[#FFEAD0]/70">
+            <Container className="space-y-6">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -950,20 +798,25 @@ export default function AboutUs() {
                     <span>{teamSection.pillTag}</span>
                   </span>
                 )}
-                <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424]">
-                  {teamSection.heading ? (
-                    <>
-                      {splitHeadlineAccent(teamSection.heading).primary}{' '}
-                      <span className="text-[#FB7336] italic">
-                        {splitHeadlineAccent(teamSection.heading).accent}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      Our <span className="text-[#FB7336] italic">Leadership</span>
-                    </>
-                  )}
-                </h2>
+                {(teamSection.heading || teamSection.accentHighlight) && (
+                  <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424]">
+                    {teamSection.accentHighlight ? (
+                      <>
+                        {teamSection.heading}{' '}
+                        <span className="text-[#FB7336] italic">
+                          {teamSection.accentHighlight}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {splitHeadlineAccent(teamSection.heading).primary}{' '}
+                        <span className="text-[#FB7336] italic">
+                          {splitHeadlineAccent(teamSection.heading).accent}
+                        </span>
+                      </>
+                    )}
+                  </h2>
+                )}
                 {teamSection.subheading && (
                   <p className="text-base text-[#242424]/75 leading-relaxed">
                     {teamSection.subheading}
@@ -996,7 +849,7 @@ export default function AboutUs() {
             6. COMMUNITY / GOVERNANCE SPOTLIGHT SPLIT
            ================================================================ */}
         {(governance.heading || governance.description) && (
-          <section className="bg-white py-10 md:py-12">
+          <section className="bg-white py-5 md:py-6">
             <Container>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
                 <motion.div
@@ -1013,12 +866,23 @@ export default function AboutUs() {
                     </span>
                   )}
 
-                  {governance.heading && (
+                  {(governance.heading || governance.accentHighlight) && (
                     <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl font-bold text-[#242424] leading-tight">
-                      {splitHeadlineAccent(governance.heading).primary}{' '}
-                      <span className="text-[#FB7336] italic">
-                        {splitHeadlineAccent(governance.heading).accent}
-                      </span>
+                      {governance.accentHighlight ? (
+                        <>
+                          {governance.heading}{' '}
+                          <span className="text-[#FB7336] italic">
+                            {governance.accentHighlight}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          {splitHeadlineAccent(governance.heading).primary}{' '}
+                          <span className="text-[#FB7336] italic">
+                            {splitHeadlineAccent(governance.heading).accent}
+                          </span>
+                        </>
+                      )}
                     </h2>
                   )}
 
@@ -1033,17 +897,31 @@ export default function AboutUs() {
                       <div className="flex h-3 rounded-full overflow-hidden bg-gray-100">
                         {allocationItems.map((item) => (
                           <div
-                            key={item.label}
-                            style={{ width: `${item.percent}%` }}
-                            className={item.color}
+                            key={item.id || item.label}
+                            style={{
+                              width: `${item.percent}%`,
+                              backgroundColor: String(item.color || '').startsWith('#')
+                                ? item.color
+                                : undefined,
+                            }}
+                            className={!String(item.color || '').startsWith('#') ? item.color : ''}
                             title={`${item.label}: ${item.percent}%`}
                           />
                         ))}
                       </div>
                       <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs font-semibold text-[#242424]/85">
                         {allocationItems.map((item) => (
-                          <div key={item.label} className="flex items-center gap-2">
-                            <span className={`w-2.5 h-2.5 rounded-full ${item.color}`} />
+                          <div key={item.id || item.label} className="flex items-center gap-2">
+                            <span
+                              style={{
+                                backgroundColor: String(item.color || '').startsWith('#')
+                                  ? item.color
+                                  : undefined,
+                              }}
+                              className={`w-2.5 h-2.5 rounded-full ${
+                                !String(item.color || '').startsWith('#') ? item.color : ''
+                              }`}
+                            />
                             <span>
                               {item.percent}% {item.label}
                             </span>
@@ -1054,13 +932,15 @@ export default function AboutUs() {
                   )}
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Link
-                      to="/initiatives"
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FF9514] text-white text-sm font-bold shadow-md hover:shadow-lg transition-all group"
-                    >
-                      <span>Know more</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </Link>
+                    {governance.primaryBtnLabel && (
+                      <Link
+                        to={governance.primaryBtnLink || '/initiatives'}
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FF9514] text-white text-sm font-bold shadow-md hover:shadow-lg transition-all group"
+                      >
+                        <span>{governance.primaryBtnLabel}</span>
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                      </Link>
+                    )}
 
                     {governance.annualReportLabel &&
                       governance.annualReportUrl &&
@@ -1099,8 +979,8 @@ export default function AboutUs() {
             7. CLEAN GOVERNANCE / POLICIES LIST & BOTTOM CTA
            ================================================================ */}
         {(complianceCards.length > 0 || bottomCta.headline) && (
-          <section className="bg-[#FFF9F5] py-10 md:py-12 border-t border-[#FFEAD0]/70">
-            <Container className="space-y-10">
+          <section className="bg-[#FFF9F5] py-5 md:py-6 border-t border-[#FFEAD0]/70">
+            <Container className="space-y-6">
               {complianceCards.length > 0 && (
                 <div className="max-w-4xl mx-auto space-y-6">
                   <motion.div
@@ -1191,6 +1071,11 @@ export default function AboutUs() {
                   className="rounded-3xl bg-gradient-to-br from-[#242424] via-[#2C2521] to-[#1A1614] p-8 sm:p-12 md:p-14 text-white shadow-2xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8"
                 >
                   <div className="max-w-2xl space-y-3">
+                    {bottomCta.badge && (
+                      <span className="inline-block px-3 py-1 rounded-full bg-[#FB7336] text-white text-[11px] font-bold uppercase tracking-wider">
+                        {bottomCta.badge}
+                      </span>
+                    )}
                     <h2 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">
                       {bottomCta.headline}
                     </h2>

@@ -15,7 +15,6 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
 } from 'lucide-react';
 
 const SMOOTH_EASE = [0.22, 1, 0.36, 1];
@@ -185,152 +184,128 @@ export default function Gallery() {
 
       <main className="flex-1 overflow-x-clip">
         {/* ================================================================
-            1. DEEP OBSIDIAN PHOTOJOURNALISM EXHIBITION HERO (#1A1614)
+            1. DEEP OBSIDIAN FULL-BLEED EXHIBITION HERO (#1A1614)
            ================================================================ */}
-        <section className="bg-[#1A1614] text-white py-14 sm:py-20 lg:py-24 overflow-hidden">
-          <Container>
+        <section className="relative w-full min-h-[60vh] flex items-center bg-[#1A1614] text-white overflow-hidden">
+          {hero.bannerImageUrl && (
+            <div className="absolute inset-0 w-full h-full pointer-events-none">
+              <BannerImage
+                src={hero.bannerImageUrl}
+                alt={hero.headline || 'ZINMATT Foundation visual archive'}
+                skeletonClassName="bg-[#1A1614]"
+                className="w-full h-full object-cover object-[center_25%] select-none opacity-45"
+              />
+            </div>
+          )}
+
+          {/* Deep dark editorial overlay keeping the dark/black atmosphere */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1A1614]/95 via-[#1A1614]/75 to-[#1A1614]/40"
+            aria-hidden="true"
+          />
+
+          <Container className="relative z-10 py-16 sm:py-24">
             {isLoading ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center animate-pulse">
-                <div className="lg:col-span-6 space-y-4">
-                  <div className="h-7 w-48 rounded-full bg-white/10" />
-                  <div className="h-12 w-full rounded-xl bg-white/10" />
-                  <div className="h-20 w-5/6 rounded-xl bg-white/10" />
-                </div>
-                <div className="lg:col-span-6 h-[360px] rounded-3xl bg-white/10" />
+              <div className="max-w-2xl space-y-4 animate-pulse">
+                <div className="h-7 w-48 rounded-full bg-white/10" />
+                <div className="h-12 w-full rounded-xl bg-white/10" />
+                <div className="h-20 w-5/6 rounded-xl bg-white/10" />
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-                {/* Left Exhibition Title & Stats */}
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={{
+                  hidden: {},
+                  visible: { transition: { staggerChildren: 0.09 } },
+                }}
+                className="max-w-2xl space-y-6 text-left"
+              >
                 <motion.div
-                  initial="hidden"
-                  animate="visible"
                   variants={{
-                    hidden: {},
-                    visible: { transition: { staggerChildren: 0.09 } },
+                    hidden: { opacity: 0, y: 16 },
+                    visible: {
+                      opacity: 1,
+                      y: 0,
+                      transition: { duration: 0.5, ease: SMOOTH_EASE },
+                    },
                   }}
-                  className="lg:col-span-6 space-y-6 text-left"
                 >
-                  <motion.div
-                    variants={{
-                      hidden: { opacity: 0, y: 16 },
-                      visible: {
-                        opacity: 1,
-                        y: 0,
-                        transition: { duration: 0.5, ease: SMOOTH_EASE },
-                      },
-                    }}
-                  >
-                    <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FB7336] text-white text-xs font-bold uppercase tracking-wider shadow-md">
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>{hero.tag || 'PHOTO GALLERY & COMMUNITY MOMENTS'}</span>
-                    </span>
-                  </motion.div>
-
-                  {hero.headline && (
-                    <motion.h1
-                      variants={{
-                        hidden: { opacity: 0, y: 22 },
-                        visible: {
-                          opacity: 1,
-                          y: 0,
-                          transition: { duration: 0.65, ease: SMOOTH_EASE },
-                        },
-                      }}
-                      className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-5xl lg:text-[52px] font-bold leading-[1.12] tracking-tight text-white"
-                    >
-                      {heroPrimary}
-                      {heroAccent && (
-                        <>
-                          {' '}
-                          <span className="text-[#FF9514] italic">{heroAccent}</span>
-                        </>
-                      )}
-                    </motion.h1>
-                  )}
-
-                  {hero.subheadline && (
-                    <motion.p
-                      variants={{
-                        hidden: { opacity: 0, y: 18 },
-                        visible: {
-                          opacity: 1,
-                          y: 0,
-                          transition: { duration: 0.55, ease: SMOOTH_EASE },
-                        },
-                      }}
-                      className="text-base sm:text-lg text-gray-300 max-w-xl leading-relaxed"
-                    >
-                      {hero.subheadline}
-                    </motion.p>
-                  )}
-
-                  {/* Quick Exhibition Summary & Jump CTA */}
-                  <motion.div
-                    variants={{
-                      hidden: { opacity: 0, y: 16 },
-                      visible: {
-                        opacity: 1,
-                        y: 0,
-                        transition: { duration: 0.5, ease: SMOOTH_EASE },
-                      },
-                    }}
-                    className="flex flex-wrap items-center gap-4 pt-2"
-                  >
-                    <a
-                      href="#exhibition-grid"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        document
-                          .getElementById('exhibition-grid')
-                          ?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white text-[#242424] hover:bg-[#FFF9F5] text-xs sm:text-sm font-bold shadow-lg transition-all group"
-                    >
-                      <span>Browse Exhibition ({galleryItems.length})</span>
-                      <ArrowRight className="w-4 h-4 text-[#FB7336] transition-transform group-hover:translate-x-1" />
-                    </a>
-
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#FCC241]">
-                      {configuredCategories.length} Impact Themes
-                    </span>
-                  </motion.div>
+                  <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FB7336] text-white text-xs font-bold uppercase tracking-wider shadow-md">
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{hero.tag || 'PHOTO GALLERY & COMMUNITY MOMENTS'}</span>
+                  </span>
                 </motion.div>
 
-                {/* Right Layered Exhibition Frame */}
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.7, ease: SMOOTH_EASE }}
-                  className="lg:col-span-6 relative"
-                >
-                  <div className="relative rounded-3xl overflow-hidden aspect-[4/3] shadow-2xl border border-white/15 bg-[#2A221E] group">
-                    {hero.bannerImageUrl && (
-                      <BannerImage
-                        src={hero.bannerImageUrl}
-                        alt={hero.headline || 'ZINMATT Foundation visual archive'}
-                        skeletonClassName="bg-[#2A221E]"
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-                      />
+                {hero.headline && (
+                  <motion.h1
+                    variants={{
+                      hidden: { opacity: 0, y: 22 },
+                      visible: {
+                        opacity: 1,
+                        y: 0,
+                        transition: { duration: 0.65, ease: SMOOTH_EASE },
+                      },
+                    }}
+                    className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-5xl lg:text-[52px] font-bold leading-[1.12] tracking-tight text-white"
+                  >
+                    {heroPrimary}
+                    {heroAccent && (
+                      <>
+                        {' '}
+                        <span className="text-[#FF9514] italic">{heroAccent}</span>
+                      </>
                     )}
-                    <div
-                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"
-                      aria-hidden="true"
-                    />
-                    <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-3">
-                      <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-semibold text-white">
-                        <span className="w-2 h-2 rounded-full bg-[#FF9514]" />
-                        <span>Direct Field Archives</span>
-                      </span>
-                      {galleryItems[0]?.location && (
-                        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#FCC241]">
-                          <MapPin className="w-3.5 h-3.5" />
-                          <span>{galleryItems[0].location}</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  </motion.h1>
+                )}
+
+                {hero.subheadline && (
+                  <motion.p
+                    variants={{
+                      hidden: { opacity: 0, y: 18 },
+                      visible: {
+                        opacity: 1,
+                        y: 0,
+                        transition: { duration: 0.55, ease: SMOOTH_EASE },
+                      },
+                    }}
+                    className="text-base sm:text-lg text-gray-200 max-w-xl leading-relaxed"
+                  >
+                    {hero.subheadline}
+                  </motion.p>
+                )}
+
+                {/* Quick Exhibition Summary & Jump CTA */}
+                <motion.div
+                  variants={{
+                    hidden: { opacity: 0, y: 16 },
+                    visible: {
+                      opacity: 1,
+                      y: 0,
+                      transition: { duration: 0.5, ease: SMOOTH_EASE },
+                    },
+                  }}
+                  className="flex flex-wrap items-center gap-4 pt-2"
+                >
+                  <a
+                    href="#exhibition-grid"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document
+                        .getElementById('exhibition-grid')
+                        ?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white text-[#242424] hover:bg-[#FFF9F5] text-xs sm:text-sm font-bold shadow-lg transition-all group"
+                  >
+                    <span>Browse Exhibition ({galleryItems.length})</span>
+                    <ArrowRight className="w-4 h-4 text-[#FB7336] transition-transform group-hover:translate-x-1" />
+                  </a>
+
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#FCC241]">
+                    {configuredCategories.length} Impact Themes
+                  </span>
                 </motion.div>
-              </div>
+              </motion.div>
             )}
           </Container>
         </section>
@@ -338,8 +313,8 @@ export default function Gallery() {
         {/* ================================================================
             2. INTERACTIVE EXHIBITION FILTER BAR & ASYMMETRIC BENTO GALLERY
            ================================================================ */}
-        <section id="exhibition-grid" className="bg-white pt-12 sm:pt-16 pb-8 sm:pb-10 scroll-mt-16">
-          <Container className="space-y-10">
+        <section id="exhibition-grid" className="bg-white pt-6 sm:pt-8 pb-4 sm:pb-5 scroll-mt-16">
+          <Container className="space-y-6">
             {/* Filter Pills Bar with Animated Active Pill */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#EEEEEE] pb-6">
               <div>
@@ -488,8 +463,8 @@ export default function Gallery() {
             3. "SNAPSHOTS FROM THE FIELD" — EDITORIAL POSTCARD FRAMES (#FFF9F5)
            ================================================================ */}
         {(isLoading || dynamicSnapshots.length > 0) && (
-          <section className="bg-[#FFF9F5] py-10 md:py-14 border-y border-[#FFEAD0]/80">
-            <Container className="space-y-8 md:space-y-10">
+          <section className="bg-[#FFF9F5] py-5 md:py-7 border-y border-[#FFEAD0]/80">
+            <Container className="space-y-6">
               <motion.div
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -497,8 +472,7 @@ export default function Gallery() {
                 transition={{ duration: 0.6, ease: SMOOTH_EASE }}
                 className="max-w-2xl mx-auto text-center space-y-2.5"
               >
-                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
                   <span>{snapshotsSection.pillTag || 'COMMUNITY HIGHLIGHTS'}</span>
                 </span>
                 <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424]">
@@ -582,7 +556,7 @@ export default function Gallery() {
         {/* ================================================================
             4. FULL-WIDTH BOTTOM CTA BANNER
            ================================================================ */}
-        <section className="relative py-16 sm:py-20 overflow-hidden bg-gradient-to-r from-[#FB7336] via-[#FF9514] to-[#FCC241] text-center text-white">
+        <section className="relative py-8 sm:py-10 overflow-hidden bg-gradient-to-r from-[#FB7336] via-[#FF9514] to-[#FCC241] text-center text-white">
           <Container className="relative z-10">
             {!isLoading && (
               <motion.div

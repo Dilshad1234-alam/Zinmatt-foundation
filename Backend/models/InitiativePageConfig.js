@@ -1,84 +1,195 @@
 import mongoose from 'mongoose';
 
-const heroCardSchema = new mongoose.Schema(
-  {
-    id: { type: String },
-    label: { type: String, default: '' },
-    value: { type: String, default: '' },
-    tag: { type: String, default: '' },
-    description: { type: String, default: '' },
-    icon: { type: String, default: 'Sparkles' },
-  },
-  { _id: false }
-);
+const ZINMATT_IMAGES = {
+  banner1: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner1.png',
+  banner3: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner3.png',
+  banner4: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner4.png',
+  banner5: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/banner5.png',
+  card8: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card8.png',
+  card12: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card12.png',
+  card13: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card13.png',
+  card14: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card14.png',
+  card15: 'https://ik.imagekit.io/Dilshad/Zinmatt-Foundation/card15.png',
+};
 
-const subCardSchema = new mongoose.Schema(
-  {
-    id: { type: String },
-    tag: { type: String, default: 'OUR INITIATIVE 01' },
-    badge: { type: String, default: 'OUR INITIATIVE 01' },
-    title: { type: String, default: '' },
-    subtitle: { type: String, default: '' },
-    description: { type: String, default: '' },
-    bullets: { type: [String], default: [] },
-    bulletPoints: { type: [String], default: [] },
-    metricBadge: { type: String, default: '' },
-    metricLabel: { type: String, default: '' },
-    ctaLabel: { type: String, default: 'Support Cause' },
-    ctaLink: { type: String, default: '/get-involved' },
-    imageUrl: { type: String, default: '' },
-    icon: { type: String, default: 'BookOpen' },
-    visible: { type: Boolean, default: true },
-    status: { type: String, default: 'Published' },
-  },
-  { _id: false }
-);
+const isStockUrl = (u) =>
+  typeof u === 'string' && (u.includes('pexels.com') || u.includes('unsplash.com'));
 
-const categorySchema = new mongoose.Schema(
+const DEFAULT_HERO_METRICS = [
   {
-    id: { type: String, default: '' },
-    slug: { type: String, default: '' },
-    name: { type: String, default: '' },
-    subtitle: { type: String, default: '' },
-    tag: { type: String, default: '' },
-    icon: { type: String, default: 'BookOpen' },
-    cards: [subCardSchema],
+    id: 'hm-1',
+    icon: 'Users',
+    metric: '15,000+',
+    title: 'Children Supported',
+    subtitle: 'Free education, kits & nutrition across hubs',
+    colorTheme: 'orange',
   },
-  { _id: false }
-);
+  {
+    id: 'hm-2',
+    icon: 'Eye',
+    metric: '2,400+',
+    title: 'Educational Aids',
+    subtitle: 'Braille toolkits, audio libraries & canes',
+    colorTheme: 'peach',
+  },
+  {
+    id: 'hm-3',
+    icon: 'HeartHandshake',
+    metric: '2,100+',
+    title: 'Elderly Assisted',
+    subtitle: 'Monthly medical checkups & warm meals',
+    colorTheme: 'sage',
+  },
+];
 
-const methodologyStepSchema = new mongoose.Schema(
+const DEFAULT_CORE_INITIATIVES = [
   {
-    id: { type: String },
-    stepTag: { type: String, default: 'PHASE 01' },
-    title: { type: String, default: '' },
-    description: { type: String, default: '' },
-    highlightStat: { type: String, default: '' },
+    id: 'init-edu-1',
+    badge: 'ACTIVE PROGRAM',
+    category: 'Education Support',
+    title: 'Education Support',
+    subtitle: 'Foundational schooling, study kits, and remedial tuition hubs',
+    description:
+      'Direct tuition support, evening classes, backpacks, and foundational education for children living in underserved urban clusters and rural hamlets.',
+    bullets: [
+      'Free school kits, textbooks, and digital tablets',
+      'Daily evening remedial learning centers across 12+ states',
+      'Girls scholarship and school re-enrollment guidance',
+    ],
+    ctaLabel: 'Support Education',
+    ctaLink: '/get-involved',
+    imageUrl: ZINMATT_IMAGES.banner3,
+    theme: 'orange',
+    visible: true,
   },
-  { _id: false }
-);
+  {
+    id: 'init-inc-2',
+    badge: 'INCLUSIVE CARE',
+    category: 'Inclusive Child Support',
+    title: 'Inclusive Child Support',
+    subtitle: 'Braille literacy, assistive readers & sensory mobility tools',
+    description:
+      'Specialized tactile learning toolkits, Braille slate packs, DAISY audio libraries, and ultrasonic mobility canes empowering visually impaired children.',
+    bullets: [
+      'Tactile Braille STEM kits & screen-reader training',
+      'Multilingual talking book players for independent study',
+      'Parent counseling & inclusive school integration',
+    ],
+    ctaLabel: 'Support Inclusion',
+    ctaLink: '/get-involved',
+    imageUrl: ZINMATT_IMAGES.banner4,
+    theme: 'cream',
+    visible: true,
+  },
+  {
+    id: 'init-eld-3',
+    badge: 'SENIOR WELFARE',
+    category: 'Elderly Welfare',
+    title: 'Elderly Welfare',
+    subtitle: 'Nutritious ration kits, geriatric care & warm companionship',
+    description:
+      'Delivering monthly groceries, doorstep chronic medicine packs, vision screenings, and winter warmth directly to vulnerable senior citizens.',
+    bullets: [
+      'Monthly doorstep nutrition & chronic medicine packs',
+      'Weekly doctor checkups & cataract screening camps',
+      'Community companionship circles & winter relief drives',
+    ],
+    ctaLabel: 'Support Seniors',
+    ctaLink: '/get-involved',
+    imageUrl: ZINMATT_IMAGES.banner5,
+    theme: 'peach',
+    visible: true,
+  },
+  {
+    id: 'init-env-4',
+    badge: 'ECO ACTION',
+    category: 'Clean Environment',
+    title: 'Clean Environment',
+    subtitle: 'Neighborhood cleanups, waste segregation & native tree planting',
+    description:
+      'Mobilizing local youth and volunteers every weekend to clear urban waste hotspots, recover recyclables, and nurture native sapling corridors.',
+    bullets: [
+      'Plastic recovery, riverbank & civic street cleanups',
+      '12,000+ native saplings planted with community stewardship',
+      'School eco-clubs & household waste segregation drives',
+    ],
+    ctaLabel: 'Join Clean Drives',
+    ctaLink: '/get-involved',
+    imageUrl: ZINMATT_IMAGES.card12,
+    theme: 'sage',
+    visible: true,
+  },
+];
 
-const getInvolvedCardSchema = new mongoose.Schema(
+const DEFAULT_METHODOLOGY_STEPS = [
   {
-    id: { type: String },
-    metricValue: { type: String, default: '' },
-    label: { type: String, default: '' },
-    description: { type: String, default: '' },
-    icon: { type: String, default: 'Users' },
-    ctaLink: { type: String, default: '/get-involved' },
+    id: 'step-1',
+    title: 'Grassroots Need Assessment',
+    highlightStat: '100% Verified Field Mapping',
   },
-  { _id: false }
-);
+  {
+    id: 'step-2',
+    title: 'Structured Community Hubs',
+    highlightStat: '42+ Neighborhood Centers',
+  },
+  {
+    id: 'step-3',
+    title: 'Continuous Monitoring & Audits',
+    highlightStat: 'Transparent Monthly Reporting',
+  },
+];
+
+const DEFAULT_MINI_STATS = [
+  { id: 'ms-1', icon: 'Users', value: '15,000+', label: 'Children Supported', subtext: 'Evening classrooms & kits' },
+  { id: 'ms-2', icon: 'Eye', value: '2,400+', label: 'Educational Aids', subtext: 'Braille & audio kits' },
+  { id: 'ms-3', icon: 'HeartHandshake', value: '2,100+', label: 'Elderly Assisted', subtext: 'Monthly healthcare' },
+  { id: 'ms-4', icon: 'Leaf', value: '340+', label: 'Cleanliness Drives', subtext: 'Civic green campaigns' },
+  { id: 'ms-5', icon: 'Building2', value: '42+', label: 'Community Hubs', subtext: 'Across active states' },
+  { id: 'ms-6', icon: 'ShieldCheck', value: '94%', label: 'Direct Program Aid', subtext: 'Audited deployment' },
+];
+
+const DEFAULT_QUOTE = {
+  quote: 'Every small act of compassion creates ripples of lifelong empowerment for families who need us most.',
+  authorName: 'Pooja Devi',
+  authorRole: 'Community Program Beneficiary',
+};
+
+const DEFAULT_BENTO_CARDS = [
+  {
+    id: 'bento-1',
+    imageUrl: ZINMATT_IMAGES.banner5,
+    tag: 'COMMUNITY ACTION',
+    title: 'Be the Reason Someone Smiles.',
+    metricLabel: '15,000+ lives reached',
+    ctaLabel: 'Explore Programs',
+    ctaLink: '/initiatives',
+  },
+  {
+    id: 'bento-2',
+    imageUrl: ZINMATT_IMAGES.banner3,
+    tag: 'EDUCATION',
+    title: 'Education Support',
+    metricLabel: '42+ Study Hubs',
+    ctaLabel: 'Support',
+    ctaLink: '/get-involved',
+  },
+  {
+    id: 'bento-3',
+    imageUrl: ZINMATT_IMAGES.banner4,
+    tag: 'INCLUSION',
+    title: 'Inclusive Care',
+    metricLabel: '2,400+ Braille Kits',
+    ctaLabel: 'Support',
+    ctaLink: '/get-involved',
+  },
+];
 
 const initiativePageConfigSchema = new mongoose.Schema(
   {
-    // Section 1: Hero
+    // Tab 1: Hero & Metric Cards
     hero: {
       pillTag: { type: String, default: 'OUR COMMITMENTS' },
-      headline: {
-        type: String,
-        default: 'Four Commitments. One Vision of a Better Society.',
-      },
+      headline: { type: String, default: 'Four Commitments. One Vision of a Better Society.' },
       subheadline: {
         type: String,
         default:
@@ -86,233 +197,311 @@ const initiativePageConfigSchema = new mongoose.Schema(
       },
       primaryBtnLabel: { type: String, default: 'Explore Initiatives' },
       secondaryBtnLabel: { type: String, default: 'Get Involved' },
-      bannerImageUrl: {
-        type: String,
-        default:
-          'https://images.pexels.com/photos/6646918/pexels-photo-6646918.jpeg?auto=compress&cs=tinysrgb&w=1600',
-      },
-      quickJumpPills: {
-        type: [String],
-        default: [
-          'Education Support',
-          'Inclusive Child Support',
-          'Elderly Welfare',
-          'Clean Environment',
+      bannerImageUrl: { type: String, default: ZINMATT_IMAGES.banner1 },
+      cards: {
+        type: [
+          {
+            id: String,
+            icon: { type: String, default: 'Users' },
+            metric: String,
+            title: String,
+            subtitle: String,
+            colorTheme: { type: String, default: 'orange' },
+          },
         ],
+        default: DEFAULT_HERO_METRICS,
       },
-      cards: [heroCardSchema],
     },
 
-    // Section 2: Education Support
-    educationSupport: {
-      sectionTag: { type: String, default: 'EDUCATION' },
-      heading: { type: String, default: 'Education Support' },
-      subheading: {
-        type: String,
-        default:
-          'Foundational schooling, study kits, remedial tuition & girl scholar support',
-      },
-      cards: [subCardSchema],
-    },
-
-    // Section 3: Inclusive Child Support
-    inclusiveChildSupport: {
-      sectionTag: { type: String, default: 'INCLUSION' },
-      heading: { type: String, default: 'Inclusive Child Support' },
-      subheading: {
-        type: String,
-        default:
-          'Braille literacy, assistive readers, smart canes & family counseling',
-      },
-      cards: [subCardSchema],
-    },
-
-    // Section 4: Elderly Welfare
-    elderlyWelfare: {
-      sectionTag: { type: String, default: 'ELDERLY CARE' },
-      heading: { type: String, default: 'Elderly Welfare' },
-      subheading: {
-        type: String,
-        default:
-          'Ration delivery, medical camps, companionship & winter blankets',
-      },
-      cards: [subCardSchema],
-    },
-
-    // Section 5: Clean Environment
-    cleanEnvironment: {
-      sectionTag: { type: String, default: 'ENVIRONMENT' },
-      heading: { type: String, default: 'Clean Environment' },
-      subheading: {
-        type: String,
-        default:
-          'Civic cleanups, waste segregation, native trees & eco-clubs',
-      },
-      cards: [subCardSchema],
-    },
-
-    // Section 6: Systemic Delivery (Methodology)
-    systemicDelivery: {
-      pillTag: { type: String, default: 'SYSTEMIC DELIVERY' },
-      heading: { type: String, default: 'How We Execute Our Field Programs' },
-      subheading: {
-        type: String,
-        default:
-          'Every initiative follows a 4-stage verification framework to ensure maximum social return on every rupee donated.',
-      },
-      items: [methodologyStepSchema],
-    },
-
-    // Section 7: Get Involved
-    getInvolved: {
-      pillTag: { type: String, default: 'GET INVOLVED' },
-      heading: { type: String, default: 'Be a Part of the Change.' },
-      subheading: {
-        type: String,
-        default:
-          'Every helping hand can make a meaningful difference across our focus programs.',
-      },
-      primaryBtnLabel: { type: String, default: 'Become a Volunteer' },
-      secondaryBtnLabel: { type: String, default: 'Contact Us' },
-      items: [getInvolvedCardSchema],
-      headline: {
-        type: String,
-        default: 'Together, We Can Make a Difference.',
-      },
-      description: {
-        type: String,
-        default:
-          'Small actions can create meaningful change. Join ZINMATT Foundation in building a future where education, care, and civic environment are accessible to everyone.',
-      },
-      bottomCtaBtnLabel: { type: String, default: 'Join Our Mission' },
-    },
-
-    // Top-Level Categories Array for backwards and forwards compatibility
-    categories: [categorySchema],
-
-    // Legacy Aliases
+    // Tab 2: Core Initiatives (Sticky Cards)
     coreInitiatives: {
-      pillTag: { type: String, default: 'DEEP-DIVE PROGRAM ARCHITECTURE' },
+      pillTag: { type: String, default: 'OUR INITIATIVES' },
       heading: { type: String, default: 'Grassroots Causes & Active Missions' },
       subheading: {
         type: String,
         default:
           'Every initiative is led by passionate educators, community volunteers, and on-ground field supervisors.',
       },
-      categories: [categorySchema],
+      cards: {
+        type: [
+          {
+            id: String,
+            badge: String,
+            category: String,
+            title: String,
+            subtitle: String,
+            description: String,
+            bullets: [String],
+            ctaLabel: { type: String, default: 'Support Cause' },
+            ctaLink: { type: String, default: '/get-involved' },
+            imageUrl: { type: String, default: '' },
+            theme: { type: String, default: 'orange' },
+            visible: { type: Boolean, default: true },
+          },
+        ],
+        default: DEFAULT_CORE_INITIATIVES,
+      },
     },
-    methodology: {
+
+    // Tab 3: Systemic Delivery & 6-Stat Mini Grid
+    systemicDelivery: {
       pillTag: { type: String, default: 'SYSTEMIC DELIVERY' },
-      heading: { type: String, default: 'How We Execute Our Field Programs' },
-      subheading: {
+      heading: { type: String, default: 'How We Execute Our Field' },
+      accentHighlight: { type: String, default: 'Programs' },
+      description: {
         type: String,
         default:
-          'Every initiative follows a 4-stage verification framework to ensure maximum social return on every rupee donated.',
+          'Every initiative follows a multi-stage verification framework to ensure maximum social return on every rupee donated.',
       },
-      items: [methodologyStepSchema],
-    },
-    impactHighlights: {
-      pillTag: { type: String, default: 'GET INVOLVED' },
-      heading: { type: String, default: 'Be a Part of the Change.' },
-      subheading: {
-        type: String,
-        default:
-          'Every helping hand can make a meaningful difference across our focus programs.',
+      ctaLabel: { type: String, default: 'Explore Verified Impact' },
+      ctaLink: { type: String, default: '/impact' },
+      featureImageUrl: { type: String, default: ZINMATT_IMAGES.banner4 },
+      items: {
+        type: [{ id: String, title: String, highlightStat: String }],
+        default: DEFAULT_METHODOLOGY_STEPS,
       },
-      items: [getInvolvedCardSchema],
+      miniStats: {
+        type: [
+          {
+            id: String,
+            icon: { type: String, default: 'Users' },
+            value: String,
+            label: String,
+            subtext: String,
+          },
+        ],
+        default: DEFAULT_MINI_STATS,
+      },
     },
+
+    // Tab 4: Quote & Bento Photo Grid
+    quoteSection: {
+      quote: { type: String, default: DEFAULT_QUOTE.quote },
+      authorName: { type: String, default: DEFAULT_QUOTE.authorName },
+      authorRole: { type: String, default: DEFAULT_QUOTE.authorRole },
+    },
+
+    bentoSection: {
+      donateHeading: { type: String, default: 'Be a Part of the Change.' },
+      donateMetricText: { type: String, default: '15,000+ reached across grassroots centers' },
+      donateButtonLabel: { type: String, default: 'Donate Now' },
+      cards: {
+        type: [
+          {
+            id: String,
+            imageUrl: String,
+            tag: String,
+            title: String,
+            metricLabel: String,
+            ctaLabel: String,
+            ctaLink: String,
+          },
+        ],
+        default: DEFAULT_BENTO_CARDS,
+      },
+    },
+
+    // Tab 5: Get Involved & Bottom CTA
     bottomCta: {
-      headline: {
-        type: String,
-        default: 'Together, We Can Make a Difference.',
-      },
+      pillTag: { type: String, default: 'JOIN THE MOVEMENT' },
+      headline: { type: String, default: 'Together, We Can Make a Difference.' },
       description: {
         type: String,
         default:
           'Small actions can create meaningful change. Join ZINMATT Foundation in building a future where education, care, and civic environment are accessible to everyone.',
       },
-      primaryBtnLabel: { type: String, default: 'Join Our Mission' },
-      secondaryBtnLabel: { type: String, default: 'Explore Ways to Help' },
+      primaryBtnLabel: { type: String, default: 'Volunteer with ZINMATT' },
+      primaryBtnLink: { type: String, default: '/get-involved' },
+      secondaryBtnLabel: { type: String, default: 'Donate Now' },
+      secondaryBtnLink: { type: String, default: '/contact' },
+      accentStyle: { type: String, default: 'gradient' },
     },
+
+    // One-time seed flags so admin edits & deletions persist permanently
+    heroSeeded: { type: Boolean, default: false },
+    heroMetricsSeeded: { type: Boolean, default: false },
+    coreInitiativesSeeded: { type: Boolean, default: false },
+    systemicSeeded: { type: Boolean, default: false },
+    miniStatsSeeded: { type: Boolean, default: false },
+    quoteSeeded: { type: Boolean, default: false },
+    bentoSeeded: { type: Boolean, default: false },
+    bottomCtaSeeded: { type: Boolean, default: false },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
-// Pre-save hook to synchronize named categories with categories array automatically
-initiativePageConfigSchema.pre('save', function (next) {
-  try {
-    if (!this.categories || this.categories.length === 0) {
-      this.categories = [];
-    }
+/**
+ * Ensures the singleton InitiativePageConfig exists and runs a one-time seed
+ * for any newly introduced sections without ever re-injecting admin deletions.
+ */
+async function ensureInitiativesConfig() {
+  const InitiativePageConfig = mongoose.models.InitiativePageConfig;
+  let config = await InitiativePageConfig.findOne();
+  let dirty = false;
 
-    const namedSections = [
-      { id: 'education', slug: 'education-support', name: 'Education Support', data: this.educationSupport },
-      { id: 'inclusion', slug: 'inclusive-child-support', name: 'Inclusive Child Support', data: this.inclusiveChildSupport },
-      { id: 'elderly', slug: 'elderly-welfare', name: 'Elderly Welfare', data: this.elderlyWelfare },
-      { id: 'environment', slug: 'clean-environment', name: 'Clean Environment', data: this.cleanEnvironment },
-    ];
-
-    namedSections.forEach(({ id, slug, name, data }) => {
-      if (data && Array.isArray(data.cards)) {
-        const existingIdx = this.categories.findIndex((c) => c.id === id);
-        const catObj = {
-          id,
-          slug,
-          name: data.heading || name,
-          subtitle: data.subheading || '',
-          tag: data.sectionTag || '',
-          icon:
-            id === 'education'
-              ? 'BookOpen'
-              : id === 'inclusion'
-              ? 'Eye'
-              : id === 'elderly'
-              ? 'HeartHandshake'
-              : 'Leaf',
-          cards: data.cards,
-        };
-        if (existingIdx >= 0) {
-          this.categories[existingIdx] = catObj;
-        } else {
-          this.categories.push(catObj);
-        }
-      }
+  if (!config) {
+    config = new InitiativePageConfig({
+      heroSeeded: true,
+      heroMetricsSeeded: true,
+      coreInitiativesSeeded: true,
+      systemicSeeded: true,
+      miniStatsSeeded: true,
+      quoteSeeded: true,
+      bentoSeeded: true,
+      bottomCtaSeeded: true,
     });
-
-    if (this.systemicDelivery && this.systemicDelivery.items) {
-      this.methodology = {
-        pillTag: this.systemicDelivery.pillTag || 'SYSTEMIC DELIVERY',
-        heading: this.systemicDelivery.heading || 'How We Execute Our Field Programs',
-        subheading: this.systemicDelivery.subheading || '',
-        items: this.systemicDelivery.items,
-      };
-    }
-
-    if (this.getInvolved && this.getInvolved.items) {
-      this.impactHighlights = {
-        pillTag: this.getInvolved.pillTag || 'GET INVOLVED',
-        heading: this.getInvolved.heading || 'Be a Part of the Change.',
-        subheading: this.getInvolved.subheading || '',
-        items: this.getInvolved.items,
-      };
-      if (this.getInvolved.headline) {
-        this.bottomCta = {
-          headline: this.getInvolved.headline,
-          description: this.getInvolved.description || '',
-          primaryBtnLabel: this.getInvolved.bottomCtaBtnLabel || this.getInvolved.primaryBtnLabel || 'Join Our Mission',
-        };
-      }
-    }
-  } catch (err) {
-    console.warn('InitiativePageConfig pre-save sync warning:', err);
+    await config.save();
+    return config;
   }
-  next();
-});
 
-const InitiativePageConfig = mongoose.model(
-  'InitiativePageConfig',
-  initiativePageConfigSchema
-);
+  if (!config.heroSeeded) {
+    const h = config.hero?.toObject?.() || config.hero || {};
+    config.hero = {
+      ...h,
+      pillTag: h.pillTag || 'OUR COMMITMENTS',
+      headline: h.headline || 'Four Commitments. One Vision of a Better Society.',
+      subheadline:
+        h.subheadline ||
+        'Explore how ZINMATT Foundation translates its core values into meaningful, ground-level action across education, inclusive care, elderly welfare, and environmental cleanliness.',
+      primaryBtnLabel: h.primaryBtnLabel || 'Explore Initiatives',
+      secondaryBtnLabel: h.secondaryBtnLabel || 'Get Involved',
+      bannerImageUrl:
+        !h.bannerImageUrl || isStockUrl(h.bannerImageUrl)
+          ? ZINMATT_IMAGES.banner1
+          : h.bannerImageUrl,
+      cards: Array.isArray(h.cards) && h.cards.length > 0 ? h.cards : DEFAULT_HERO_METRICS,
+    };
+    config.markModified('hero');
+    config.heroSeeded = true;
+    config.heroMetricsSeeded = true;
+    dirty = true;
+  }
+
+  if (!config.heroMetricsSeeded) {
+    const h = config.hero?.toObject?.() || config.hero || {};
+    if (!Array.isArray(h.cards) || h.cards.length === 0) {
+      config.hero = { ...h, cards: DEFAULT_HERO_METRICS };
+      config.markModified('hero');
+    }
+    config.heroMetricsSeeded = true;
+    dirty = true;
+  }
+
+  if (!config.coreInitiativesSeeded) {
+    const ci = config.coreInitiatives?.toObject?.() || config.coreInitiatives || {};
+    const existingCards = Array.isArray(ci.cards) ? ci.cards : [];
+    const fallbackPool = [ZINMATT_IMAGES.banner3, ZINMATT_IMAGES.banner4, ZINMATT_IMAGES.banner5, ZINMATT_IMAGES.card12];
+    const cleanCards =
+      existingCards.length > 0
+        ? existingCards.map((c, idx) => ({
+            ...c,
+            imageUrl:
+              !c.imageUrl || isStockUrl(c.imageUrl)
+                ? fallbackPool[idx % fallbackPool.length]
+                : c.imageUrl,
+          }))
+        : DEFAULT_CORE_INITIATIVES;
+
+    config.coreInitiatives = {
+      pillTag: ci.pillTag || 'OUR INITIATIVES',
+      heading: ci.heading || 'Grassroots Causes & Active Missions',
+      subheading:
+        ci.subheading ||
+        'Every initiative is led by passionate educators, community volunteers, and on-ground field supervisors.',
+      cards: cleanCards,
+    };
+    config.markModified('coreInitiatives');
+    config.coreInitiativesSeeded = true;
+    dirty = true;
+  }
+
+  if (!config.systemicSeeded) {
+    const sd = config.systemicDelivery?.toObject?.() || config.systemicDelivery || {};
+    config.systemicDelivery = {
+      ...sd,
+      pillTag: sd.pillTag || 'SYSTEMIC DELIVERY',
+      heading: sd.heading || 'How We Execute Our Field',
+      accentHighlight: sd.accentHighlight || 'Programs',
+      description:
+        sd.description ||
+        sd.subheading ||
+        'Every initiative follows a multi-stage verification framework to ensure maximum social return on every rupee donated.',
+      ctaLabel: sd.ctaLabel || 'Explore Verified Impact',
+      ctaLink: sd.ctaLink || '/impact',
+      featureImageUrl: sd.featureImageUrl || ZINMATT_IMAGES.banner4,
+      items: Array.isArray(sd.items) && sd.items.length > 0 ? sd.items : DEFAULT_METHODOLOGY_STEPS,
+      miniStats:
+        Array.isArray(sd.miniStats) && sd.miniStats.length > 0 ? sd.miniStats : DEFAULT_MINI_STATS,
+    };
+    config.markModified('systemicDelivery');
+    config.systemicSeeded = true;
+    config.miniStatsSeeded = true;
+    dirty = true;
+  }
+
+  if (!config.miniStatsSeeded) {
+    const sd = config.systemicDelivery?.toObject?.() || config.systemicDelivery || {};
+    if (!Array.isArray(sd.miniStats) || sd.miniStats.length === 0) {
+      config.systemicDelivery = { ...sd, miniStats: DEFAULT_MINI_STATS };
+      config.markModified('systemicDelivery');
+    }
+    config.miniStatsSeeded = true;
+    dirty = true;
+  }
+
+  if (!config.quoteSeeded) {
+    const q = config.quoteSection?.toObject?.() || config.quoteSection || {};
+    if (!q.quote) {
+      config.quoteSection = DEFAULT_QUOTE;
+      config.markModified('quoteSection');
+    }
+    config.quoteSeeded = true;
+    dirty = true;
+  }
+
+  if (!config.bentoSeeded) {
+    const b = config.bentoSection?.toObject?.() || config.bentoSection || {};
+    if (!Array.isArray(b.cards) || b.cards.length === 0) {
+      config.bentoSection = {
+        donateHeading: b.donateHeading || 'Be a Part of the Change.',
+        donateMetricText: b.donateMetricText || '15,000+ reached across grassroots centers',
+        donateButtonLabel: b.donateButtonLabel || 'Donate Now',
+        cards: DEFAULT_BENTO_CARDS,
+      };
+      config.markModified('bentoSection');
+    }
+    config.bentoSeeded = true;
+    dirty = true;
+  }
+
+  if (!config.bottomCtaSeeded) {
+    const cta = config.bottomCta?.toObject?.() || config.bottomCta || {};
+    config.bottomCta = {
+      pillTag: cta.pillTag || 'JOIN THE MOVEMENT',
+      headline: cta.headline || 'Together, We Can Make a Difference.',
+      description:
+        cta.description ||
+        'Small actions can create meaningful change. Join ZINMATT Foundation in building a future where education, care, and civic environment are accessible to everyone.',
+      primaryBtnLabel: cta.primaryBtnLabel || 'Volunteer with ZINMATT',
+      primaryBtnLink: cta.primaryBtnLink || '/get-involved',
+      secondaryBtnLabel: cta.secondaryBtnLabel || 'Donate Now',
+      secondaryBtnLink: cta.secondaryBtnLink || '/contact',
+      accentStyle: cta.accentStyle || 'gradient',
+    };
+    config.markModified('bottomCta');
+    config.bottomCtaSeeded = true;
+    dirty = true;
+  }
+
+  if (dirty) {
+    await config.save();
+  }
+
+  return config;
+}
+
+const InitiativePageConfig = mongoose.model('InitiativePageConfig', initiativePageConfigSchema);
+InitiativePageConfig.ensureInitiativesConfig = ensureInitiativesConfig;
+
+export { ensureInitiativesConfig };
 export default InitiativePageConfig;

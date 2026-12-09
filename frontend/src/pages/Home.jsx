@@ -147,8 +147,7 @@ function HeroBannerSection({
                 visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: SMOOTH_EASE } },
               }}
             >
-              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[#FCC241] text-xs font-bold uppercase tracking-wider">
                 <span>{hero.accentTag}</span>
               </span>
             </motion.div>
@@ -275,13 +274,13 @@ function StackingProgramCard({ item, index, total, palette, progress }) {
               {item.title}
             </h3>
 
-            {item.bullets?.[0] && (
+            {item.subtitle && (
               <p
                 className={`font-['Inter',_sans-serif] italic text-sm sm:text-base font-medium ${
                   isLightText ? 'text-white/95' : 'text-[#FB7336]'
                 }`}
               >
-                {item.bullets[0]}
+                {item.subtitle}
               </p>
             )}
 
@@ -352,14 +351,14 @@ function InitiativesStackSection({ initiativesSec, displayedInitiatives, cardPal
   });
 
   return (
-    <section id="initiatives" className="pt-8 sm:pt-10 pb-12 sm:pb-16 bg-[#FFFFFF]">
+    <section id="initiatives" className="pt-5 sm:pt-6 pb-4 sm:pb-6 bg-[#FFFFFF]">
       <Container size="default">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.08 }}
           transition={{ duration: 0.5, ease: SMOOTH_EASE }}
-          className="text-center max-w-2xl mx-auto mb-8 sm:mb-10 space-y-3"
+          className="text-center max-w-2xl mx-auto mb-5 sm:mb-6 space-y-3"
         >
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFEAD0] border border-[#FB7336]/25 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
             <span>{initiativesSec.pillTag || 'WHAT WE DO'}</span>
@@ -378,17 +377,26 @@ function InitiativesStackSection({ initiativesSec, displayedInitiatives, cardPal
           )}
         </motion.div>
 
-        <div ref={stackRef} className="space-y-8 sm:space-y-10 pb-8">
-          {displayedInitiatives.map((item, idx) => (
-            <StackingProgramCard
-              key={item.id || idx}
-              item={item}
-              index={idx}
-              total={displayedInitiatives.length}
-              palette={cardPalettes[idx % cardPalettes.length]}
-              progress={scrollYProgress}
-            />
-          ))}
+        <div ref={stackRef} className="space-y-8 sm:space-y-10 pb-2">
+          {displayedInitiatives.map((item, idx) => {
+            const themeMap = {
+              orange: cardPalettes[0],
+              cream: cardPalettes[1],
+              peach: cardPalettes[2],
+              sand: cardPalettes[3],
+            };
+            const chosenPalette = themeMap[item.theme] || cardPalettes[idx % cardPalettes.length];
+            return (
+              <StackingProgramCard
+                key={item.id || idx}
+                item={item}
+                index={idx}
+                total={displayedInitiatives.length}
+                palette={chosenPalette}
+                progress={scrollYProgress}
+              />
+            );
+          })}
         </div>
       </Container>
     </section>
@@ -398,15 +406,15 @@ function InitiativesStackSection({ initiativesSec, displayedInitiatives, cardPal
 export default function Home() {
   const { isOpen: isDonateModalOpen, openDonateModal } = useDonateModal();
   const [homeConfig, setHomeConfig] = useState(null);
-  const [impactConfig, setImpactConfig] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const lenisRef = useRef(null);
 
-  // Stories Carousel State
+  // Stories & Testimonials State
   const [galleryFilter, setGalleryFilter] = useState('All');
   const [activeStoryIndex, setActiveStoryIndex] = useState(0);
   const [storyDirection, setStoryDirection] = useState(1);
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+  const [activeTestimonialIndex, setActiveTestimonialIndex] = useState(0);
 
   // Smooth inertia scroll with Lenis
   useEffect(() => {
@@ -447,19 +455,17 @@ export default function Home() {
     }
   };
 
-  // Load live published configurations strictly from MongoDB
+  // Load live published configuration strictly from MongoDB
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
 
-    Promise.allSettled([api.get('/api/home-config'), api.get('/api/impact-config')])
-      .then(([homeRes, impactRes]) => {
+    api
+      .get('/api/home-config')
+      .then((res) => {
         if (!isMounted) return;
-        if (homeRes.status === 'fulfilled' && homeRes.value) {
-          setHomeConfig(homeRes.value.config || homeRes.value);
-        }
-        if (impactRes.status === 'fulfilled' && impactRes.value) {
-          setImpactConfig(impactRes.value.config || impactRes.value);
+        if (res) {
+          setHomeConfig(res.config || res);
         }
       })
       .finally(() => {
@@ -495,7 +501,7 @@ export default function Home() {
 
   const resolveIcon = (name) => iconMap[name] || Heart;
 
-  // Dynamic collections derived strictly from MongoDB responses
+  // Dynamic collections derived strictly from MongoDB HomePageConfig
   const hero = homeConfig?.hero || {};
   const about = homeConfig?.aboutPreview || {};
   const initiativesSec = homeConfig?.initiativesShowcase || {};
@@ -503,43 +509,42 @@ export default function Home() {
   const getInvolvedSec = homeConfig?.getInvolvedSection || {};
   const trustStrip = homeConfig?.trustStrip || {};
   const storiesSec = homeConfig?.storiesSection || {};
+  const testimonialsSec = homeConfig?.testimonialsSection || {};
+  const bentoSec = homeConfig?.bentoDonateSection || {};
 
   const displayedInitiatives = Array.isArray(initiativesSec.cards)
     ? initiativesSec.cards.map((c, i) => ({
         id: c.id || `init-${i}`,
         badge: c.badge || '',
         title: c.title || '',
+        subtitle: c.subtitle || '',
         image: c.imageUrl || c.image || '',
         bullets: Array.isArray(c.bullets) ? c.bullets.filter(Boolean) : [],
         linkLabel: c.linkLabel || 'Learn More',
         link: c.link || '/initiatives',
+        theme: c.theme || '',
       }))
     : [];
 
-  const photoStrip = Array.isArray(initiativesSec.photoStrip)
-    ? initiativesSec.photoStrip.filter(Boolean)
+  const overlappingStats = Array.isArray(homeConfig?.impactStrip?.items)
+    ? homeConfig.impactStrip.items.map((it, idx) => ({
+        id: it.id || `stat-${idx}`,
+        metric: it.metric || '0',
+        title: it.title || it.label || '',
+        subtitle: it.subtitle || it.description || '',
+        icon: resolveIcon(it.iconName || it.icon),
+        colorTheme: it.colorTheme || ['orange', 'peach', 'sage'][idx % 3],
+      }))
     : [];
 
-  const impactMetrics =
-    Array.isArray(homeConfig?.impactStrip?.items) && homeConfig.impactStrip.items.length > 0
-      ? homeConfig.impactStrip.items.map((it, idx) => ({
-          id: it.id || `stat-${idx}`,
-          metric: it.metric || '0',
-          label: it.label || '',
-          description: it.description || '',
-          icon: resolveIcon(it.icon),
-        }))
-      : Array.isArray(impactConfig?.counters)
-      ? impactConfig.counters
-          .filter((c) => c.visible !== false && c.enabled !== false)
-          .map((c, idx) => ({
-            id: c.id || `counter-${idx}`,
-            metric: c.value || '0',
-            label: c.title || c.label || '',
-            description: c.subtitle || '',
-            icon: resolveIcon(c.icon),
-          }))
-      : [];
+  const coreMetrics = Array.isArray(coreValuesSec.metrics)
+    ? coreValuesSec.metrics.map((m, idx) => ({
+        id: m.id || `cm-${idx}`,
+        metric: m.metric || '0',
+        title: m.title || '',
+        subtitle: m.subtitle || '',
+      }))
+    : [];
 
   const displayedCoreValues = Array.isArray(coreValuesSec.cards)
     ? coreValuesSec.cards.map((v, i) => ({
@@ -547,25 +552,15 @@ export default function Home() {
         title: v.title || '',
         description: v.description || '',
         linkLabel: v.linkLabel || 'Learn More',
-        icon: resolveIcon(v.icon),
+        icon: resolveIcon(v.iconName || v.icon),
         link: v.link || '/initiatives',
       }))
     : [];
 
-  const displayedHelpCards = Array.isArray(getInvolvedSec.cards)
-    ? getInvolvedSec.cards.map((c, i) => ({
-        id: c.id || `help-${i}`,
-        title: c.title || '',
-        description: c.description || '',
-        image: c.imageUrl || c.image || '',
-        icon: resolveIcon(c.icon),
-        linkLabel: c.linkLabel || 'Learn More',
-        link: c.link || '/get-involved',
-      }))
-    : [];
-
   const displayedCategories =
-    Array.isArray(storiesSec.filterCategories) && storiesSec.filterCategories.length > 0
+    Array.isArray(storiesSec.categories) && storiesSec.categories.length > 0
+      ? storiesSec.categories
+      : Array.isArray(storiesSec.filterCategories) && storiesSec.filterCategories.length > 0
       ? storiesSec.filterCategories
       : ['All'];
 
@@ -577,7 +572,7 @@ export default function Home() {
         title: s.title || '',
         description: s.description || '',
         image: s.imageUrl || s.image || '',
-        linkLabel: s.linkLabel || 'View Story',
+        linkLabel: s.linkLabel || 'Read Story',
       }))
     : [];
 
@@ -601,13 +596,12 @@ export default function Home() {
     return () => clearInterval(timer);
   }, [isCarouselPaused, filteredStories.length]);
 
-  const rawQuotes =
-    impactConfig?.voicesSection?.quotes?.length > 0
-      ? impactConfig.voicesSection.quotes
-      : Array.isArray(impactConfig?.quotes)
-      ? impactConfig.quotes
-      : [];
-  const featuredQuote = rawQuotes[0] || null;
+  const testimonialItems = Array.isArray(testimonialsSec.items)
+    ? testimonialsSec.items.filter((t) => t && t.quote)
+    : [];
+  const safeTestimonialIdx =
+    testimonialItems.length > 0 ? activeTestimonialIndex % testimonialItems.length : 0;
+  const featuredQuote = testimonialItems[safeTestimonialIdx] || null;
 
   // Headline split for Orange/Gold accent phrase
   const rawHeadline = hero.headline || '';
@@ -629,6 +623,7 @@ export default function Home() {
 
   const bannerSrc = hero.heroImage || hero.imageUrl || hero.bannerImage || hero.image || '';
   const archImages = Array.isArray(about.archImages) ? about.archImages.filter(Boolean) : [];
+  const aboutFeaturePhoto = about.featurePhotoUrl || archImages[0] || '';
 
   const cardPalettes = [
     { bg: 'bg-[#FF9514]', isDarkText: false },
@@ -667,10 +662,8 @@ export default function Home() {
           },
         ];
 
-  const bentoImages =
-    photoStrip.length > 0
-      ? photoStrip
-      : [...archImages, ...displayedHelpCards.map((c) => c.image)].filter(Boolean);
+  // Clean helper vars for Bento & Core Values
+  const coreFeaturePhoto = coreValuesSec.featureImageUrl || archImages[1] || displayedInitiatives[0]?.image || '';
 
   return (
     <div className="min-h-screen bg-[#FFF9F5] flex flex-col font-['Inter',_sans-serif] text-[#242424] antialiased overflow-x-clip w-full">
@@ -709,32 +702,32 @@ export default function Home() {
             {/* =================================================================
                 2. OVERLAPPING 3-CARD IMPACT STAT STRIP
                 ================================================================= */}
-            {impactMetrics.length > 0 && (
-              <section className="-mt-16 relative z-20 px-4 sm:px-6 pb-8">
+            {overlappingStats.length > 0 && (
+              <section className="-mt-16 relative z-20 px-4 sm:px-6 pb-2">
                 <Container size="default">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-                    {impactMetrics.slice(0, 3).map((stat, idx) => {
-                      const cardThemes = [
-                        {
+                    {overlappingStats.map((stat, idx) => {
+                      const themeMap = {
+                        orange: {
                           wrap: 'bg-[#FB7336] text-white border-[#FB7336]',
                           title: 'text-white',
                           sub: 'text-white/90',
                           iconWrap: 'bg-white/20 text-white',
                         },
-                        {
+                        peach: {
                           wrap: 'bg-[#FFEAD0] text-[#242424] border-[#FB7336]/20',
                           title: 'text-[#242424]',
                           sub: 'text-[#555555]',
                           iconWrap: 'bg-[#FB7336]/15 text-[#FB7336]',
                         },
-                        {
+                        sage: {
                           wrap: 'bg-[#EAF4E2] text-[#242424] border-emerald-200/70',
                           title: 'text-[#242424]',
                           sub: 'text-[#555555]',
                           iconWrap: 'bg-emerald-700/10 text-emerald-700',
                         },
-                      ];
-                      const theme = cardThemes[idx % cardThemes.length];
+                      };
+                      const theme = themeMap[stat.colorTheme] || Object.values(themeMap)[idx % 3];
                       const IconComp = stat.icon || Heart;
 
                       return (
@@ -755,11 +748,11 @@ export default function Home() {
                               <AnimatedCount value={stat.metric} />
                             </div>
                             <div className={`text-sm font-bold mt-1.5 truncate ${theme.title}`}>
-                              {stat.label}
+                              {stat.title}
                             </div>
-                            {stat.description && (
+                            {stat.subtitle && (
                               <p className={`text-xs mt-0.5 line-clamp-1 ${theme.sub}`}>
-                                {stat.description}
+                                {stat.subtitle}
                               </p>
                             )}
                           </div>
@@ -775,14 +768,14 @@ export default function Home() {
                 3. "THE CHALLENGE / ABOUT" SPLIT EDITORIAL CARD
                 ================================================================= */}
             {isSectionVisible('about') && (about.heading || about.paragraph1) && (
-              <section id="about" className="pt-8 sm:pt-10 pb-6 sm:pb-8 bg-[#FFF9F5]">
+              <section id="about" className="pt-4 sm:pt-5 pb-4 sm:pb-5 bg-[#FFF9F5]">
                 <Container size="default">
                   <motion.div
                     initial={{ opacity: 0, y: 14 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.1 }}
                     transition={{ duration: 0.5, ease: SMOOTH_EASE }}
-                    className="text-center max-w-4xl mx-auto mb-6 sm:mb-8 space-y-2.5"
+                    className="text-center max-w-4xl mx-auto mb-4 sm:mb-5 space-y-2"
                   >
                     {about.accentTag && (
                       <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFEAD0] border border-[#FB7336]/25 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
@@ -819,31 +812,31 @@ export default function Home() {
                     className="w-full rounded-3xl overflow-hidden shadow-lg border border-[#EEEEEE] bg-white grid grid-cols-1 lg:grid-cols-12"
                   >
                     {/* Left Photo */}
-                    <div className="lg:col-span-6 relative h-[280px] sm:h-[340px] lg:h-auto lg:min-h-[415px] bg-[#FFEAD0]/40 overflow-hidden group">
-                      {archImages[0] ? (
+                    <div className="lg:col-span-5 relative h-[280px] sm:h-[340px] lg:h-auto lg:min-h-[430px] bg-[#FFEAD0]/40 overflow-hidden group">
+                      {aboutFeaturePhoto ? (
                         <img
-                          src={archImages[0]}
+                          src={aboutFeaturePhoto}
                           alt={about.heading || 'About ZINMATT Foundation'}
                           loading="lazy"
                           decoding="async"
-                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          className="w-full h-full object-cover object-[center_20%] transition-transform duration-700 group-hover:scale-105"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <HeartHandshake className="w-14 h-14 text-[#FB7336]/40" />
+                          <HeartHandshake className="w-12 h-12 text-[#FB7336]/40" />
                         </div>
                       )}
                     </div>
 
                     {/* Right Editorial White Surface */}
-                    <div className="lg:col-span-6 p-7 sm:p-10 lg:p-11 flex flex-col justify-center space-y-4">
+                    <div className="lg:col-span-7 p-7 sm:p-9 lg:p-11 flex flex-col justify-center space-y-4">
                       {about.heading && (
-                        <h3 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold text-[#FB7336] leading-snug">
+                        <h3 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-[26px] lg:text-[28px] font-bold text-[#FB7336] leading-snug">
                           {about.heading}
                         </h3>
                       )}
 
-                      <div className="space-y-4 text-sm sm:text-base text-[#555555] leading-relaxed">
+                      <div className="space-y-3 text-sm sm:text-[15px] text-[#555555] leading-relaxed">
                         {(about.paragraph1 || about.descriptionParagraph1) && (
                           <p>{about.paragraph1 || about.descriptionParagraph1}</p>
                         )}
@@ -857,7 +850,7 @@ export default function Home() {
                       <div className="pt-2 flex flex-wrap items-center gap-5">
                         {about.ctaLabel && (
                           <Link
-                            to="/about"
+                            to={about.ctaLink || '/about'}
                             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] text-[#242424] font-bold text-sm shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
                           >
                             <span>{about.ctaLabel}</span>
@@ -865,20 +858,22 @@ export default function Home() {
                           </Link>
                         )}
 
-                        {about.phoneNumber && (
+                        {(about.phone || about.phoneNumber) && (
                           <a
-                            href={`tel:${about.phoneNumber.replace(/[^0-9+]/g, '')}`}
+                            href={`tel:${(about.phone || about.phoneNumber).replace(/[^0-9+]/g, '')}`}
                             className="inline-flex items-center gap-3 group"
                           >
                             <div className="w-10 h-10 rounded-full bg-[#FFF0E8] text-[#FB7336] flex items-center justify-center group-hover:bg-[#FB7336] group-hover:text-white transition-colors">
                               <PhoneCall className="w-4 h-4" />
                             </div>
                             <div className="text-left">
-                              {about.phoneLabel && (
-                                <div className="text-[11px] text-[#666666]">{about.phoneLabel}</div>
+                              {(about.inquiriesLabel || about.phoneLabel) && (
+                                <div className="text-[11px] text-[#666666]">
+                                  {about.inquiriesLabel || about.phoneLabel}
+                                </div>
                               )}
                               <div className="font-bold text-sm text-[#242424] group-hover:text-[#FB7336] transition-colors">
-                                {about.phoneNumber}
+                                {about.phone || about.phoneNumber}
                               </div>
                             </div>
                           </a>
@@ -902,10 +897,10 @@ export default function Home() {
             )}
 
             {/* =================================================================
-                5. "EVERY NUMBER IS A STORY" — SPLIT IMPACT SECTION
+                5. "CORE VALUES & FIELD METRICS" — SPLIT IMPACT SECTION
                 ================================================================= */}
-            {(isSectionVisible('pillars') || impactMetrics.length > 0) && (
-              <section className="relative py-14 sm:py-20 bg-[#FAF6EE] overflow-x-clip border-y border-[#EEEEEE]">
+            {(isSectionVisible('pillars') || coreMetrics.length > 0 || displayedCoreValues.length > 0) && (
+              <section className="relative py-6 sm:py-8 bg-[#FAF6EE] overflow-x-clip border-y border-[#EEEEEE]">
                 {/* Organic Corner Accents */}
                 <svg
                   className="pointer-events-none absolute top-0 right-0 w-64 h-64 text-[#FB7336]/10"
@@ -935,19 +930,19 @@ export default function Home() {
                       className="lg:col-span-6"
                     >
                       <div className="relative rounded-3xl overflow-hidden shadow-xl border border-white bg-[#FFEAD0]/40 aspect-[4/3] group">
-                        {(archImages[1] || bentoImages[0] || displayedInitiatives[0]?.image) && (
+                        {coreFeaturePhoto && (
                           <img
-                            src={archImages[1] || bentoImages[0] || displayedInitiatives[0]?.image}
+                            src={coreFeaturePhoto}
                             alt={coreValuesSec.heading || 'ZINMATT Foundation Impact'}
                             loading="lazy"
                             decoding="async"
                             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                           />
                         )}
-                        {homeConfig?.impactStrip?.bannerText && (
+                        {coreValuesSec.imageBadge && (
                           <div className="absolute bottom-4 left-4 right-4 sm:right-auto bg-white/95 backdrop-blur-md px-4 py-2 rounded-xl border border-black/5 shadow-md text-xs font-bold text-[#242424] flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-[#FB7336] shrink-0" />
-                            <span>{homeConfig.impactStrip.bannerText}</span>
+                            <span>{coreValuesSec.imageBadge}</span>
                           </div>
                         )}
                       </div>
@@ -961,22 +956,19 @@ export default function Home() {
                       transition={{ duration: 0.5, ease: SMOOTH_EASE }}
                       className="lg:col-span-6 space-y-6"
                     >
-                      {coreValuesSec.sectionTag && (
+                      {(coreValuesSec.pillTag || coreValuesSec.sectionTag) && (
                         <span className="inline-block px-3.5 py-1 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
-                          {coreValuesSec.sectionTag}
+                          {coreValuesSec.pillTag || coreValuesSec.sectionTag}
                         </span>
                       )}
 
-                      {coreValuesSec.heading && (
+                      {(coreValuesSec.heading || coreValuesSec.accentHighlight) && (
                         <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl font-bold text-[#242424] leading-tight">
-                          {coreValuesSec.heading.split(',')[0]}
-                          {coreValuesSec.heading.includes(',') && (
-                            <>
-                              ,{' '}
-                              <span className="text-[#FB7336] italic">
-                                {coreValuesSec.heading.slice(coreValuesSec.heading.indexOf(',') + 1).trim()}
-                              </span>
-                            </>
+                          {coreValuesSec.heading}{' '}
+                          {coreValuesSec.accentHighlight && (
+                            <span className="text-[#FB7336] italic">
+                              {coreValuesSec.accentHighlight}
+                            </span>
                           )}
                         </h2>
                       )}
@@ -987,9 +979,9 @@ export default function Home() {
                         </p>
                       )}
 
-                      {impactMetrics.length > 0 && (
+                      {coreMetrics.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                          {impactMetrics.slice(0, 4).map((m, idx) => (
+                          {coreMetrics.map((m, idx) => (
                             <motion.div
                               key={m.id || idx}
                               whileHover={{ y: -4 }}
@@ -998,9 +990,9 @@ export default function Home() {
                               <div className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold text-[#FB7336]">
                                 <AnimatedCount value={m.metric} />
                               </div>
-                              <div className="font-bold text-sm text-[#242424] mt-1">{m.label}</div>
-                              {m.description && (
-                                <p className="text-xs text-[#666666] mt-1 line-clamp-2">{m.description}</p>
+                              <div className="font-bold text-sm text-[#242424] mt-1">{m.title}</div>
+                              {m.subtitle && (
+                                <p className="text-xs text-[#666666] mt-1 line-clamp-2">{m.subtitle}</p>
                               )}
                             </motion.div>
                           ))}
@@ -1036,7 +1028,7 @@ export default function Home() {
             {isSectionVisible('stories') && displayedStoryItems.length > 0 && (
               <section
                 id="stories"
-                className="py-14 sm:py-20 bg-[#FFF9F5] overflow-x-clip"
+                className="py-6 sm:py-8 bg-[#FFF9F5] overflow-x-clip"
                 onMouseEnter={() => setIsCarouselPaused(true)}
                 onMouseLeave={() => setIsCarouselPaused(false)}
               >
@@ -1046,7 +1038,7 @@ export default function Home() {
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.2 }}
                     transition={{ duration: 0.6, ease: SMOOTH_EASE }}
-                    className="text-center max-w-2xl mx-auto mb-8 space-y-3"
+                    className="text-center max-w-2xl mx-auto mb-5 space-y-2.5"
                   >
                     {storiesSec.pillTag && (
                       <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFEAD0] border border-[#FB7336]/25 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
@@ -1065,7 +1057,7 @@ export default function Home() {
 
                   {/* Filter Pills */}
                   {displayedCategories.length > 1 && (
-                    <div className="flex items-center justify-center flex-wrap gap-2 mb-10">
+                    <div className="flex items-center justify-center flex-wrap gap-2 mb-6">
                       {displayedCategories.map((cat) => (
                         <button
                           key={cat}
@@ -1170,31 +1162,33 @@ export default function Home() {
                   </div>
 
                   {/* Pill CTA Button */}
-                  <div className="mt-10 text-center">
-                    <Link
-                      to="/gallery"
-                      className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#242424] text-white font-bold text-sm shadow-md hover:bg-[#FB7336] transition-colors"
-                    >
-                      <span>Explore All Stories &amp; Gallery</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </div>
+                  {storiesSec.ctaLabel !== '' && (
+                    <div className="mt-6 text-center">
+                      <Link
+                        to={storiesSec.ctaLink || '/gallery'}
+                        className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#242424] text-white font-bold text-sm shadow-md hover:bg-[#FB7336] transition-colors"
+                      >
+                        <span>{storiesSec.ctaLabel || 'Explore All Stories & Gallery'}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  )}
                 </Container>
               </section>
             )}
 
             {/* =================================================================
-                7. MINIMALIST CENTERED QUOTE SECTION
+                7. MINIMALIST CENTERED QUOTE SECTION (MONGODB-DRIVEN)
                 ================================================================= */}
             {featuredQuote && featuredQuote.quote && (
-              <section className="py-16 sm:py-20 bg-white border-y border-[#EEEEEE]">
+              <section className="py-6 sm:py-8 bg-white border-y border-[#EEEEEE]">
                 <Container size="default">
                   <motion.div
                     initial={{ opacity: 0, y: 14 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.1 }}
                     transition={{ duration: 0.5, ease: SMOOTH_EASE }}
-                    className="max-w-3xl mx-auto text-center space-y-5"
+                    className="max-w-3xl mx-auto text-center space-y-3.5"
                   >
                     <div className="w-14 h-14 mx-auto rounded-full bg-[#FFF0E8] border border-[#FB7336]/20 flex items-center justify-center text-[#FB7336]">
                       <Quote className="w-6 h-6" />
@@ -1205,11 +1199,31 @@ export default function Home() {
                     </blockquote>
 
                     <div className="text-sm sm:text-base font-bold text-[#FB7336]">
-                      &mdash; {featuredQuote.name}
-                      {featuredQuote.role && (
-                        <span className="font-normal text-[#666666]">, {featuredQuote.role}</span>
+                      &mdash; {featuredQuote.authorName || featuredQuote.name}
+                      {(featuredQuote.authorRole || featuredQuote.role) && (
+                        <span className="font-normal text-[#666666]">
+                          , {featuredQuote.authorRole || featuredQuote.role}
+                        </span>
                       )}
                     </div>
+
+                    {testimonialItems.length > 1 && (
+                      <div className="pt-2 flex items-center justify-center gap-2">
+                        {testimonialItems.map((t, idx) => (
+                          <button
+                            key={t.id || idx}
+                            type="button"
+                            aria-label={`View quote ${idx + 1}`}
+                            onClick={() => setActiveTestimonialIndex(idx)}
+                            className={`h-2 rounded-full transition-all cursor-pointer ${
+                              safeTestimonialIdx === idx
+                                ? 'w-6 bg-[#FB7336]'
+                                : 'w-2 bg-[#EEEEEE] hover:bg-[#FB7336]/40'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </motion.div>
                 </Container>
               </section>
@@ -1218,8 +1232,8 @@ export default function Home() {
             {/* =================================================================
                 8. ASYMMETRIC BENTO PHOTO & DONATION GRID
                 ================================================================= */}
-            {(bentoImages.length > 0 || trustStrip.headline) && (
-              <section className="py-14 sm:py-20 bg-[#FFF9F5]">
+            {(bentoSec.leftPhotoUrl || bentoSec.leftHeadline || bentoSec.donateHeadline) && (
+              <section className="py-6 sm:py-8 bg-[#FFF9F5]">
                 <Container size="default">
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
                     {/* Left Tall Portrait Card */}
@@ -1230,10 +1244,10 @@ export default function Home() {
                       transition={{ duration: 0.5, ease: SMOOTH_EASE }}
                       className="lg:col-span-6 relative rounded-3xl overflow-hidden min-h-[380px] sm:min-h-[480px] shadow-lg bg-[#242424] group"
                     >
-                      {bentoImages[0] && (
+                      {bentoSec.leftPhotoUrl && (
                         <img
-                          src={bentoImages[0]}
-                          alt="Be the reason someone smiles"
+                          src={bentoSec.leftPhotoUrl}
+                          alt={bentoSec.leftHeadline || 'Be the reason someone smiles'}
                           loading="lazy"
                           decoding="async"
                           className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -1242,12 +1256,14 @@ export default function Home() {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
                       <div className="relative z-10 h-full flex flex-col justify-end p-7 sm:p-10">
                         <h3 className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-4xl font-bold text-white leading-tight">
-                          Be the Reason{' '}
-                          <span className="text-[#FCC241] italic">Someone Smiles.</span>
+                          {bentoSec.leftHeadline || 'Be the Reason'}{' '}
+                          {bentoSec.leftAccentText && (
+                            <span className="text-[#FCC241] italic">{bentoSec.leftAccentText}</span>
+                          )}
                         </h3>
-                        {getInvolvedSec.subheading && (
+                        {bentoSec.leftSubtext && (
                           <p className="text-sm text-gray-200 mt-2 max-w-md">
-                            {getInvolvedSec.subheading}
+                            {bentoSec.leftSubtext}
                           </p>
                         )}
                       </div>
@@ -1256,7 +1272,7 @@ export default function Home() {
                     {/* Right Column: Top 2 Square Photos + Bottom Orange CTA Card */}
                     <div className="lg:col-span-6 flex flex-col gap-5 sm:gap-6">
                       <div className="grid grid-cols-2 gap-4 sm:gap-6">
-                        {[bentoImages[1], bentoImages[2]].map((imgUrl, idx) => (
+                        {[bentoSec.rightPhoto1Url, bentoSec.rightPhoto2Url].map((imgUrl, idx) => (
                           <motion.div
                             key={`bento-sq-${idx}`}
                             initial={{ opacity: 0, y: 14 }}
@@ -1268,7 +1284,7 @@ export default function Home() {
                             {imgUrl ? (
                               <img
                                 src={imgUrl}
-                                alt={`Field highlight ${idx + 2}`}
+                                alt={`Field highlight ${idx + 1}`}
                                 loading="lazy"
                                 decoding="async"
                                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -1291,16 +1307,18 @@ export default function Home() {
                         className="flex-1 rounded-3xl bg-[#FB7336] text-white p-7 sm:p-8 shadow-lg flex flex-col justify-between gap-5"
                       >
                         <div className="space-y-2">
-                          {impactMetrics[0] && (
+                          {(bentoSec.donateMetric || bentoSec.donateMetricLabel) && (
                             <div className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl font-bold text-[#FFEAD0]">
-                              <AnimatedCount value={impactMetrics[0].metric} />{' '}
-                              <span className="text-base font-semibold text-white/90">
-                                {impactMetrics[0].label}
-                              </span>
+                              {bentoSec.donateMetric && <AnimatedCount value={bentoSec.donateMetric} />}{' '}
+                              {bentoSec.donateMetricLabel && (
+                                <span className="text-base font-semibold text-white/90">
+                                  {bentoSec.donateMetricLabel}
+                                </span>
+                              )}
                             </div>
                           )}
                           <h3 className="font-['Arial',_Helvetica,_sans-serif] text-xl sm:text-2xl font-bold text-white leading-snug">
-                            {trustStrip.headline || homeConfig?.ctaHeadline || 'Every Contribution Can Change a Life Today.'}
+                            {bentoSec.donateHeadline || 'Every Contribution Can Change a Life Today.'}
                           </h3>
                         </div>
 
@@ -1309,7 +1327,7 @@ export default function Home() {
                           onClick={() => openDonateModal()}
                           className="w-full py-3.5 px-6 rounded-full bg-white text-[#242424] font-bold text-sm sm:text-base shadow-md hover:bg-[#FFF9F5] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                         >
-                          <span>{trustStrip.buttonText || homeConfig?.ctaButtonText || 'Donate Now'}</span>
+                          <span>{bentoSec.donateButtonLabel || 'Start Donate'}</span>
                           <ArrowRight className="w-4 h-4" />
                         </button>
                       </motion.div>

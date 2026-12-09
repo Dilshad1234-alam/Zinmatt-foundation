@@ -408,6 +408,11 @@ function AdminDashboardContent() {
                 ...emptyHomeConfig,
                 ...c,
                 hero: { ...emptyHomeConfig.hero, ...(c.hero || {}) },
+                impactStrip: {
+                  ...emptyHomeConfig.impactStrip,
+                  ...(c.impactStrip || {}),
+                  items: Array.isArray(c.impactStrip?.items) ? c.impactStrip.items : [],
+                },
                 aboutPreview: { ...emptyHomeConfig.aboutPreview, ...(c.aboutPreview || {}) },
                 initiativesShowcase: {
                   ...emptyHomeConfig.initiativesShowcase,
@@ -418,7 +423,23 @@ function AdminDashboardContent() {
                 coreValues: {
                   ...emptyHomeConfig.coreValues,
                   ...(c.coreValues || {}),
+                  metrics: Array.isArray(c.coreValues?.metrics) ? c.coreValues.metrics : [],
                   cards: Array.isArray(c.coreValues?.cards) ? c.coreValues.cards : [],
+                },
+                storiesSection: {
+                  ...emptyHomeConfig.storiesSection,
+                  ...(c.storiesSection || {}),
+                  categories: Array.isArray(c.storiesSection?.categories) ? c.storiesSection.categories : ['All'],
+                  cards: Array.isArray(c.storiesSection?.cards) ? c.storiesSection.cards : [],
+                },
+                testimonialsSection: {
+                  ...emptyHomeConfig.testimonialsSection,
+                  ...(c.testimonialsSection || {}),
+                  items: Array.isArray(c.testimonialsSection?.items) ? c.testimonialsSection.items : [],
+                },
+                bentoDonateSection: {
+                  ...emptyHomeConfig.bentoDonateSection,
+                  ...(c.bentoDonateSection || {}),
                 },
                 getInvolvedSection: {
                   ...emptyHomeConfig.getInvolvedSection,
@@ -426,11 +447,6 @@ function AdminDashboardContent() {
                   cards: Array.isArray(c.getInvolvedSection?.cards) ? c.getInvolvedSection.cards : [],
                 },
                 trustStrip: { ...emptyHomeConfig.trustStrip, ...(c.trustStrip || {}) },
-                storiesSection: {
-                  ...emptyHomeConfig.storiesSection,
-                  ...(c.storiesSection || {}),
-                  cards: Array.isArray(c.storiesSection?.cards) ? c.storiesSection.cards : [],
-                },
                 sectionOrder:
                   c.sectionOrder && Array.isArray(c.sectionOrder) && c.sectionOrder.length > 0
                     ? c.sectionOrder
@@ -455,25 +471,34 @@ function AdminDashboardContent() {
                 ...emptyAboutConfig,
                 ...c,
                 hero: { ...emptyAboutConfig.hero, ...(c.hero || {}) },
-                vision: { ...emptyAboutConfig.vision, ...(c.vision || {}) },
-                mission: { ...emptyAboutConfig.mission, ...(c.mission || {}) },
-                philosophy: { ...emptyAboutConfig.philosophy, ...(c.philosophy || {}) },
-                milestonesSection: { ...emptyAboutConfig.milestonesSection, ...(c.milestonesSection || {}) },
-                actionPillarsSection: { ...emptyAboutConfig.actionPillarsSection, ...(c.actionPillarsSection || {}) },
-                governance: { ...emptyAboutConfig.governance, ...(c.governance || {}) },
-                teamSection: { ...emptyAboutConfig.teamSection, ...(c.teamSection || {}) },
+                philosophy: {
+                  ...emptyAboutConfig.philosophy,
+                  ...(c.philosophy || {}),
+                  cards: Array.isArray(c.philosophy?.cards) ? c.philosophy.cards : [],
+                },
+                milestonesSection: {
+                  ...emptyAboutConfig.milestonesSection,
+                  ...(c.milestonesSection || {}),
+                  milestones: Array.isArray(c.milestonesSection?.milestones) ? c.milestonesSection.milestones : [],
+                },
+                actionPillarsSection: {
+                  ...emptyAboutConfig.actionPillarsSection,
+                  ...(c.actionPillarsSection || {}),
+                  pillars: Array.isArray(c.actionPillarsSection?.pillars) ? c.actionPillarsSection.pillars : [],
+                },
+                governance: {
+                  ...emptyAboutConfig.governance,
+                  ...(c.governance || {}),
+                  segments: Array.isArray(c.governance?.segments) ? c.governance.segments : [],
+                  complianceCards: Array.isArray(c.governance?.complianceCards) ? c.governance.complianceCards : [],
+                },
+                teamSection: {
+                  ...emptyAboutConfig.teamSection,
+                  ...(c.teamSection || {}),
+                  teamMembers: Array.isArray(c.teamSection?.teamMembers) ? c.teamSection.teamMembers : [],
+                },
                 bottomCta: { ...emptyAboutConfig.bottomCta, ...(c.bottomCta || {}) },
               });
-              setAboutData({
-                smallAccentLabel: c.hero?.accentLabel || c.banner?.accentLabel || '',
-                pageHeadline: c.hero?.headline || c.banner?.headline || '',
-                foundationStory: c.hero?.subheadline || c.banner?.story || '',
-                bannerImage: c.hero?.bannerImageUrl || c.banner?.imageUrl || '',
-                visionText: c.vision?.description || '',
-                missionText: c.mission?.description || '',
-              });
-              setAboutPillars(Array.isArray(c.pillars) ? c.pillars : []);
-              setTeamMembers(Array.isArray(c.teamMembers) ? c.teamMembers : []);
               if (Array.isArray(c.visibility) && c.visibility.length > 0) {
                 setAboutSectionVisibility(c.visibility);
               }
@@ -622,30 +647,29 @@ function AdminDashboardContent() {
       accentTag: '',
       headline: '',
       highlightText: '',
+      supportersTitle: '',
       description: '',
       primaryBtnLabel: '',
       secondaryBtnLabel: '',
-      heroImage: '',
-      supportersTitle: '',
-      supportersSubtitle: '',
+      imageUrl: '',
+      bannerImages: [],
       trustBadges: [],
+    },
+    impactStrip: {
+      bannerText: '',
+      items: [],
     },
     aboutPreview: {
       accentTag: '',
       heading: '',
       paragraph1: '',
       paragraph2: '',
-      ctaLabel: '',
-      phoneLabel: '',
-      phoneNumber: '',
-      operationsBadge: '',
+      featurePhotoUrl: '',
       archImages: [],
-    },
-    coreValues: {
-      sectionTag: '',
-      heading: '',
-      subheading: '',
-      cards: [],
+      ctaLabel: '',
+      ctaLink: '/about',
+      inquiriesLabel: 'Direct Inquiries',
+      phone: '',
     },
     initiativesShowcase: {
       pillTag: '',
@@ -654,10 +678,45 @@ function AdminDashboardContent() {
       cards: [],
       photoStrip: [],
     },
-    getInvolvedSection: {
+    coreValues: {
+      pillTag: '',
+      heading: '',
+      accentHighlight: '',
+      subheading: '',
+      featureImageUrl: '',
+      imageBadge: '',
+      metrics: [],
+      cards: [],
+    },
+    storiesSection: {
       pillTag: '',
       heading: '',
       subheading: '',
+      ctaLabel: '',
+      ctaLink: '/gallery',
+      categories: ['All'],
+      cards: [],
+    },
+    testimonialsSection: {
+      pillTag: '',
+      heading: '',
+      items: [],
+    },
+    bentoDonateSection: {
+      leftPhotoUrl: '',
+      leftHeadline: '',
+      leftAccentText: '',
+      leftSubtext: '',
+      rightPhoto1Url: '',
+      rightPhoto2Url: '',
+      donateMetric: '',
+      donateMetricLabel: '',
+      donateHeadline: '',
+      donateButtonLabel: '',
+    },
+    getInvolvedSection: {
+      headline: '',
+      subheadline: '',
       cards: [],
     },
     trustStrip: {
@@ -666,23 +725,21 @@ function AdminDashboardContent() {
       buttonText: '',
       trustStripHighlights: [],
     },
-    storiesSection: {
-      pillTag: '',
-      heading: '',
-      subheading: '',
-      filterCategories: ['All'],
-      cards: [],
-    },
   };
 
   const emptyAboutConfig = {
-    hero: {},
-    vision: {},
-    mission: {},
+    hero: {
+      accentLabel: '',
+      headline: '',
+      highlightText: '',
+      subheadline: '',
+      bannerImageUrl: '',
+      storyBannerUrl: '',
+    },
     philosophy: { cards: [] },
-    milestonesSection: { items: [] },
+    milestonesSection: { milestones: [] },
     actionPillarsSection: { pillars: [] },
-    governance: { items: [] },
+    governance: { segments: [], complianceCards: [] },
     teamSection: { teamMembers: [] },
     bottomCta: {},
   };
@@ -762,14 +819,13 @@ function AdminDashboardContent() {
         },
         sectionOrder: sectionVisibility,
       };
-      await api.put('/api/admin/home-config', payload);
-      setHomeData((prev) => ({
-        ...prev,
-        initiativesShowcase: {
-          ...(prev.initiativesShowcase || {}),
-          photoStrip: cleanPhotoStrip,
-        },
-      }));
+      const res = await api.put('/api/admin/home-config', payload);
+      if (res && res.config) {
+        setHomeData({
+          ...emptyHomeConfig,
+          ...res.config,
+        });
+      }
 
       const now = new Date();
       const timeStr = `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -844,26 +900,13 @@ function AdminDashboardContent() {
     try {
       const payload = {
         ...aboutConfig,
-        banner: {
-          accentLabel: aboutConfig.hero?.accentLabel || aboutData.smallAccentLabel,
-          headline: aboutConfig.hero?.headline || aboutData.pageHeadline,
-          story: aboutConfig.hero?.subheadline || aboutData.foundationStory,
-          imageUrl: aboutConfig.hero?.bannerImageUrl || aboutData.bannerImage,
-        },
-        vision: {
-          description:
-            aboutConfig.philosophy?.cards?.[0]?.description || aboutData.visionText || '',
-        },
-        mission: {
-          description:
-            aboutConfig.philosophy?.cards?.[1]?.description || aboutData.missionText || '',
-        },
-        pillars: aboutConfig.actionPillarsSection?.pillars || aboutPillars,
-        teamMembers: aboutConfig.teamSection?.teamMembers || teamMembers,
         visibility: aboutSectionVisibility,
       };
 
-      await api.put('/api/admin/about-config', payload);
+      const res = await api.put('/api/admin/about-config', payload);
+      if (res && res.config) {
+        setAboutConfig({ ...emptyAboutConfig, ...res.config });
+      }
 
       const now = new Date();
       const timeStr = `Today, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -2783,19 +2826,9 @@ function AdminDashboardContent() {
               showToast={showToast}
               aboutConfig={aboutConfig}
               setAboutConfig={setAboutConfig}
-              aboutData={aboutData}
-              handleAboutFieldChange={handleAboutFieldChange}
-              aboutPillars={aboutPillars}
-              setEditingPillar={setEditingPillar}
-              teamMembers={teamMembers}
-              setEditingTeamMember={setEditingTeamMember}
-              handleDeleteTeamMember={handleDeleteTeamMember}
-              setTeamForm={setTeamForm}
-              setIsAddTeamModalOpen={setIsAddTeamModalOpen}
-              aboutSectionVisibility={aboutSectionVisibility}
-              toggleAboutSection={toggleAboutSection}
               aboutLastPublishedTime={aboutLastPublishedTime}
               discardAboutUnsavedChanges={discardAboutUnsavedChanges}
+              handleSaveAndPublishAbout={handleSaveAndPublishAbout}
             />
           )}
 

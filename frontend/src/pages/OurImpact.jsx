@@ -293,91 +293,44 @@ export default function OurImpact() {
 
       <main className="flex-1 overflow-x-clip">
         {/* ================================================================
-            1. BRIGHT EDITORIAL REPORT SPLIT HERO (#FFF9F5)
+            1. FULL-BLEED EDITORIAL HERO BANNER
            ================================================================ */}
-        <section className="bg-[#FFF9F5] py-14 sm:py-18 lg:py-22 border-b border-[#FFEAD0]">
-          <Container>
+        <section className="relative w-full min-h-[60vh] flex items-center overflow-hidden bg-[#1A1614]">
+          {resolvedHeroBanner && (
+            <div className="absolute inset-0 w-full h-full pointer-events-none">
+              <BannerImage
+                src={resolvedHeroBanner}
+                alt={hero.alt || 'ZINMATT Foundation Impact'}
+                skeletonClassName="bg-[#1A1614]"
+                className="w-full h-full object-cover object-[center_20%] select-none"
+              />
+            </div>
+          )}
+
+          {/* Smooth left-to-right dark editorial scrim */}
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1A1614]/92 via-[#1A1614]/65 to-[#1A1614]/20"
+            aria-hidden="true"
+          />
+
+          <Container className="relative z-10 py-16 sm:py-24">
             {isLoading ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center animate-pulse">
-                <div className="lg:col-span-6 space-y-4">
-                  <div className="h-7 w-44 rounded-full bg-[#FFEAD0]" />
-                  <div className="h-12 w-full rounded-xl bg-[#FFEAD0]/70" />
-                  <div className="h-20 w-5/6 rounded-xl bg-[#FFEAD0]/50" />
-                </div>
-                <div className="lg:col-span-6 h-[360px] rounded-3xl bg-[#FFEAD0]/70" />
+              <div className="max-w-2xl space-y-4 animate-pulse">
+                <div className="h-7 w-44 rounded-full bg-white/15" />
+                <div className="h-12 w-full rounded-xl bg-white/15" />
+                <div className="h-16 w-5/6 rounded-xl bg-white/15" />
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-                {/* Left Report Narrative */}
-                <motion.div
-                  initial="hidden"
-                  animate="visible"
-                  variants={{
-                    hidden: {},
-                    visible: { transition: { staggerChildren: 0.09 } },
-                  }}
-                  className="lg:col-span-6 space-y-6 text-left"
-                >
-                  {hero.accentTag && (
-                    <motion.div
-                      variants={{
-                        hidden: { opacity: 0, y: 16 },
-                        visible: {
-                          opacity: 1,
-                          y: 0,
-                          transition: { duration: 0.5, ease: SMOOTH_EASE },
-                        },
-                      }}
-                    >
-                      <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFEAD0] border border-[#FB7336]/20 text-[#FB7336] text-xs font-bold uppercase tracking-wider">
-                        <BarChart3 className="w-3.5 h-3.5" />
-                        <span>{hero.accentTag}</span>
-                      </span>
-                    </motion.div>
-                  )}
-
-                  {hero.headline && (
-                    <motion.h1
-                      variants={{
-                        hidden: { opacity: 0, y: 20 },
-                        visible: {
-                          opacity: 1,
-                          y: 0,
-                          transition: { duration: 0.6, ease: SMOOTH_EASE },
-                        },
-                      }}
-                      className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-5xl lg:text-[50px] font-bold leading-[1.12] tracking-tight text-[#242424]"
-                    >
-                      {headlineParts.length > 1 ? (
-                        <>
-                          {headlineParts[0]},
-                          <span className="block text-[#FB7336] italic mt-1">
-                            {headlineParts.slice(1).join(',')}
-                          </span>
-                        </>
-                      ) : (
-                        hero.headline
-                      )}
-                    </motion.h1>
-                  )}
-
-                  {hero.subheadline && (
-                    <motion.p
-                      variants={{
-                        hidden: { opacity: 0, y: 18 },
-                        visible: {
-                          opacity: 1,
-                          y: 0,
-                          transition: { duration: 0.55, ease: SMOOTH_EASE },
-                        },
-                      }}
-                      className="text-base sm:text-lg text-[#242424]/75 leading-relaxed max-w-xl"
-                    >
-                      {hero.subheadline}
-                    </motion.p>
-                  )}
-
-                  {/* Quick Report Summary Chips */}
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={{
+                  hidden: {},
+                  visible: { transition: { staggerChildren: 0.09 } },
+                }}
+                className="max-w-2xl text-left space-y-5"
+              >
+                {hero.accentTag && (
                   <motion.div
                     variants={{
                       hidden: { opacity: 0, y: 16 },
@@ -387,60 +340,79 @@ export default function OurImpact() {
                         transition: { duration: 0.5, ease: SMOOTH_EASE },
                       },
                     }}
-                    className="flex flex-wrap items-center gap-3 pt-1"
                   >
-                    <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#FFEAD0] text-xs font-bold text-[#242424] shadow-xs">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>
-                        {isCommitmentsMode ? 'Annual Target Mode' : 'Verified Ground Data'}
-                      </span>
+                    <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FB7336] text-white text-xs font-bold uppercase tracking-wider shadow-md">
+                      <BarChart3 className="w-3.5 h-3.5" />
+                      <span>{hero.accentTag}</span>
                     </span>
-
-                    <a
-                      href="#impact-ledger"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        document.getElementById('impact-ledger')?.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#242424] hover:bg-black text-white text-xs font-bold transition-colors group"
-                    >
-                      <span>View Impact Ledger</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#FCC241] transition-transform group-hover:translate-x-1" />
-                    </a>
                   </motion.div>
-                </motion.div>
+                )}
 
-                {/* Right Editorial Photograph Frame */}
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.97 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.7, ease: SMOOTH_EASE }}
-                  className="lg:col-span-6 relative"
-                >
-                  <div className="relative rounded-3xl overflow-hidden aspect-[4/3] shadow-2xl border-4 border-white bg-[#242424]">
-                    {resolvedHeroBanner && (
-                      <BannerImage
-                        src={resolvedHeroBanner}
-                        alt={hero.alt || 'ZINMATT Foundation Impact'}
-                        skeletonClassName="bg-[#242424]"
-                        className="w-full h-full object-cover object-center"
-                      />
-                    )}
-                    <div
-                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent"
-                      aria-hidden="true"
-                    />
-                    {transparencySection.imageBadge && (
-                      <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-3">
-                        <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-[#242424] shadow-md">
-                          <ShieldCheck className="w-4 h-4 text-[#FB7336]" />
-                          <span>{transparencySection.imageBadge}</span>
+                {hero.headline && (
+                  <motion.h1
+                    variants={{
+                      hidden: { opacity: 0, y: 20 },
+                      visible: {
+                        opacity: 1,
+                        y: 0,
+                        transition: { duration: 0.6, ease: SMOOTH_EASE },
+                      },
+                    }}
+                    className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-5xl lg:text-[54px] font-bold leading-[1.12] tracking-tight text-white"
+                  >
+                    {headlineParts.length > 1 ? (
+                      <>
+                        {headlineParts[0]},
+                        <span className="block text-[#FF9514] italic mt-1">
+                          {headlineParts.slice(1).join(',')}
                         </span>
-                      </div>
+                      </>
+                    ) : (
+                      hero.headline
                     )}
-                  </div>
+                  </motion.h1>
+                )}
+
+                {hero.subheadline && (
+                  <motion.p
+                    variants={{
+                      hidden: { opacity: 0, y: 18 },
+                      visible: {
+                        opacity: 1,
+                        y: 0,
+                        transition: { duration: 0.55, ease: SMOOTH_EASE },
+                      },
+                    }}
+                    className="text-base sm:text-lg text-white/90 leading-relaxed max-w-xl"
+                  >
+                    {hero.subheadline}
+                  </motion.p>
+                )}
+
+                <motion.div
+                  variants={{
+                    hidden: { opacity: 0, y: 16 },
+                    visible: {
+                      opacity: 1,
+                      y: 0,
+                      transition: { duration: 0.5, ease: SMOOTH_EASE },
+                    },
+                  }}
+                  className="pt-1"
+                >
+                  <a
+                    href="#impact-ledger"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document.getElementById('impact-ledger')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FF9514] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all group"
+                  >
+                    <span>View Impact Ledger</span>
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  </a>
                 </motion.div>
-              </div>
+              </motion.div>
             )}
           </Container>
         </section>
@@ -448,8 +420,8 @@ export default function OurImpact() {
         {/* ================================================================
             2. DEEP CHARCOAL IMPACT LEDGER SCORECARDS (#242424)
            ================================================================ */}
-        <section id="impact-ledger" className="bg-[#242424] py-16 md:py-20 text-white scroll-mt-16">
-          <Container className="space-y-10">
+        <section id="impact-ledger" className="bg-[#242424] py-8 md:py-10 text-white scroll-mt-16">
+          <Container className="space-y-7">
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 border-b border-white/10 pb-6">
               <div>
                 <span className="text-xs font-bold uppercase tracking-widest text-[#FCC241]">
@@ -541,8 +513,8 @@ export default function OurImpact() {
         {/* ================================================================
             3. MISSION INTO ACTION — INTERACTIVE SPOTLIGHT + BENTO GRID (#FFFFFF)
            ================================================================ */}
-        <section className="bg-white py-16 md:py-24">
-          <Container className="space-y-12">
+        <section className="bg-white py-6 md:py-8">
+          <Container className="space-y-7">
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -550,8 +522,7 @@ export default function OurImpact() {
               transition={{ duration: 0.6, ease: SMOOTH_EASE }}
               className="max-w-3xl mx-auto text-center space-y-3"
             >
-              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#FFEAD0] text-[#FB7336] text-xs font-bold uppercase tracking-wider">
                 <span>{missionAction.pillTag || 'WORKING ON THE GROUND'}</span>
               </span>
               <h2 className="font-['Arial',_Helvetica,_sans-serif] text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#242424] leading-tight">
@@ -589,19 +560,19 @@ export default function OurImpact() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -10 }}
                         transition={{ duration: 0.35, ease: SMOOTH_EASE }}
-                        className="grid grid-cols-1 lg:grid-cols-12 items-stretch"
+                        className="grid grid-cols-1 lg:grid-cols-12 items-center"
                       >
-                        <div className="lg:col-span-6 relative min-h-[260px] sm:min-h-[340px] bg-[#242424]">
+                        <div className="lg:col-span-5 aspect-[4/3] w-full overflow-hidden bg-[#FFF9F5]">
                           {activeActionCard.image && (
                             <img
                               src={activeActionCard.image}
                               alt={activeActionCard.title}
-                              className="w-full h-full object-cover absolute inset-0"
+                              className="w-full h-full object-cover object-[center_18%]"
                             />
                           )}
                         </div>
 
-                        <div className="lg:col-span-6 p-7 sm:p-10 lg:p-12 flex flex-col justify-between gap-6 text-left">
+                        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6 text-left">
                           <div className="space-y-4">
                             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#FFEAD0] text-[#FB7336] text-[11px] font-bold uppercase tracking-wider">
                               <activeActionCard.icon className="w-3.5 h-3.5" />
@@ -689,14 +660,14 @@ export default function OurImpact() {
                         }`}
                       >
                         <div>
-                          <div className="relative aspect-[16/10] overflow-hidden bg-[#FFF9F5]">
+                          <div className="relative aspect-[4/3] overflow-hidden bg-[#FFF9F5]">
                             {card.image && (
                               <img
                                 src={card.image}
                                 alt={card.title}
                                 loading="lazy"
                                 decoding="async"
-                                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                className="w-full h-full object-cover object-[center_18%] transition-transform duration-500 group-hover:scale-105"
                               />
                             )}
                             <span
@@ -746,8 +717,8 @@ export default function OurImpact() {
             4. "VOICES FROM THE FIELD" — FEATURED STORY STAGE (#FFEAD0/45)
            ================================================================ */}
         {impactConfig?.reportingControls?.showCommunityVoices !== false && (
-          <section className="bg-[#FFEAD0]/45 py-16 md:py-24 border-y border-[#FFEAD0]">
-            <Container className="space-y-12">
+          <section className="bg-[#FFEAD0]/45 py-6 md:py-8 border-y border-[#FFEAD0]">
+            <Container className="space-y-7">
               <motion.div
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -893,7 +864,7 @@ export default function OurImpact() {
         {/* ================================================================
             5. TRANSPARENCY & VERIFIED GROUND AUDITS SPLIT (#FFFFFF)
            ================================================================ */}
-        <section className="bg-white py-16 md:py-24">
+        <section className="bg-white py-6 md:py-8">
           <Container>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
               {/* Left Audit Content & Numbered Checkpoints */}
@@ -989,7 +960,7 @@ export default function OurImpact() {
         {/* ================================================================
             6. FULL-WIDTH WARM GRADIENT BOTTOM BANNER
            ================================================================ */}
-        <section className="relative py-16 sm:py-20 overflow-hidden bg-gradient-to-r from-[#FB7336] via-[#FF9514] to-[#FCC241] text-center text-white">
+        <section className="relative py-8 sm:py-10 overflow-hidden bg-gradient-to-r from-[#FB7336] via-[#FF9514] to-[#FCC241] text-center text-white">
           <Container className="relative z-10">
             {!isLoading && (
               <motion.div

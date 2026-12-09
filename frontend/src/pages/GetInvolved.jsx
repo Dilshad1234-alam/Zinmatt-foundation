@@ -416,6 +416,18 @@ function GetInvolvedContent() {
     ? marqueeSection.photos.filter(isCleanPhotoUrl)
     : [];
 
+  const marqueeBasePhotos = useMemo(() => {
+    if (marqueePhotos.length === 0) return [];
+    const list = [...marqueePhotos];
+    while (list.length < 8) {
+      list.push(...marqueePhotos);
+    }
+    if (list.length % 2 === 1) {
+      list.push(...marqueePhotos);
+    }
+    return list;
+  }, [marqueePhotos]);
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#242424] font-['Inter',_sans-serif] overflow-x-clip">
       <Navbar />
@@ -431,7 +443,7 @@ function GetInvolvedContent() {
         {/* ================================================================
             1. ROUNDED VIBRANT ORANGE HERO CARD (SPLIT 2-COLUMN)
            ================================================================ */}
-        <section className="bg-white pt-6 sm:pt-8 pb-12 sm:pb-16">
+        <section className="bg-white pt-4 sm:pt-6 pb-5 sm:pb-6">
           <Container>
             <div className="rounded-3xl bg-gradient-to-br from-[#FF9514] to-[#FB7336] p-6 sm:p-10 lg:p-12 shadow-xl overflow-hidden">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -456,8 +468,7 @@ function GetInvolvedContent() {
                         },
                       }}
                     >
-                      <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-xs font-bold uppercase tracking-wider">
-                        <Sparkles className="w-3.5 h-3.5" />
+                      <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-xs font-bold uppercase tracking-wider">
                         <span>{hero.accentTag}</span>
                       </span>
                     </motion.div>
@@ -586,8 +597,8 @@ function GetInvolvedContent() {
         {/* ================================================================
             2. "WHY VOLUNTEER WITH US" — OVERLAPPING 2-PHOTO COLLAGE + STORY
            ================================================================ */}
-        <section className="bg-[#FFF9F5] py-16 md:py-24 border-y border-[#FFEAD0]/70">
-          <Container className="space-y-14">
+        <section className="bg-[#FFF9F5] py-6 md:py-8 border-y border-[#FFEAD0]/70">
+          <Container className="space-y-8">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -613,7 +624,7 @@ function GetInvolvedContent() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
               {/* Left: Overlapping 2-Photo Collage */}
-              <div className="lg:col-span-6 relative pb-8 pr-6 sm:pr-12">
+              <div className="lg:col-span-6 relative pb-4 pr-6 sm:pr-12">
                 <motion.div
                   initial={{ opacity: 0, y: 26 }}
                   whileInView={{ opacity: 1, y: 0 }}
@@ -688,7 +699,7 @@ function GetInvolvedContent() {
         {/* ================================================================
             3. CENTERED VOLUNTEER QUOTE + "WHY CHOOSE US?" OVERLAPPING CARDS
            ================================================================ */}
-        <section className="bg-white py-16 md:py-24">
+        <section className="bg-white py-6 md:py-8">
           <Container>
             {/* Centered Quote + CTA */}
             {(quoteSection.quoteText || !isLoading) && (
@@ -697,7 +708,7 @@ function GetInvolvedContent() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.25 }}
                 transition={{ duration: 0.6, ease: SMOOTH_EASE }}
-                className="max-w-3xl mx-auto text-center space-y-5 pb-16 sm:pb-20"
+                className="max-w-3xl mx-auto text-center space-y-5 pb-8 sm:pb-10"
               >
                 {quoteSection.quoteText && (
                   <p className="font-['Arial',_Helvetica,_sans-serif] text-2xl sm:text-3xl font-bold italic leading-snug text-[#242424]">
@@ -836,7 +847,7 @@ function GetInvolvedContent() {
         {/* ================================================================
             4. 4-STEP VOLUNTEER PROCESS BAND (FULL-WIDTH VIBRANT ORANGE #FF9514)
            ================================================================ */}
-        <section className="bg-[#FF9514] py-16 md:py-24 text-white">
+        <section className="bg-[#FF9514] py-8 md:py-10 text-white">
           <Container>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
               {/* Left Sticky Column */}
@@ -894,8 +905,8 @@ function GetInvolvedContent() {
             5. 2-COLUMN STAGGERED VOLUNTEER TESTIMONIALS (#FAF8F4)
            ================================================================ */}
         {!isLoading && testimonials.length > 0 && (
-          <section className="bg-[#FAF8F4] py-16 md:py-24 border-y border-[#FFEAD0]/70">
-            <Container className="space-y-12">
+          <section className="bg-[#FAF8F4] py-6 md:py-8 border-y border-[#FFEAD0]/70">
+            <Container className="space-y-7">
               <motion.div
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -928,7 +939,7 @@ function GetInvolvedContent() {
         {/* ================================================================
             6. SPLIT VOLUNTEER REGISTRATION FORM (#volunteer-form)
            ================================================================ */}
-        <section id="volunteer-form" className="bg-white py-16 md:py-24 scroll-mt-20">
+        <section id="volunteer-form" className="bg-white py-6 md:py-8 scroll-mt-20">
           <Container>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
               {/* Left Editorial Illustration Card */}
@@ -1220,37 +1231,45 @@ function GetInvolvedContent() {
         {/* ================================================================
             7. BOTTOM INFINITE-SCROLL PHOTO STRIP (MARQUEE)
            ================================================================ */}
-        {marqueePhotos.length > 0 && (
-          <section className="bg-[#FAF8F4] py-14 border-t border-[#FFEAD0]/70 overflow-hidden">
+        {marqueeBasePhotos.length > 0 && (
+          <section className="bg-[#FAF8F4] py-7 border-t border-[#FFEAD0]/70 overflow-hidden">
             {marqueeSection.sectionLabel && (
-              <Container className="mb-8 text-center">
+              <Container className="mb-5 text-center">
                 <p className="text-xs font-bold uppercase tracking-widest text-[#FB7336]">
                   {marqueeSection.sectionLabel}
                 </p>
               </Container>
             )}
 
-            <div className="group relative flex overflow-hidden">
-              <div className="flex items-center gap-5 animate-marquee group-hover:[animation-play-state:paused]">
-                {[...marqueePhotos, ...marqueePhotos].map((src, idx) => {
-                  const isTall = idx % 2 === 1;
-                  return (
-                    <div
-                      key={`${src}-${idx}`}
-                      className={`shrink-0 w-64 sm:w-72 rounded-2xl overflow-hidden shadow-sm bg-white ${
-                        isTall ? 'h-56 sm:h-64' : 'h-48 sm:h-52'
-                      }`}
-                    >
-                      <img
-                        src={src}
-                        alt="ZINMATT Foundation volunteer action"
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  );
-                })}
+            <div className="group relative flex overflow-hidden select-none">
+              <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused]">
+                {[0, 1].map((trackIdx) => (
+                  <div
+                    key={trackIdx}
+                    aria-hidden={trackIdx === 1}
+                    className="flex items-center shrink-0 gap-5 pr-5"
+                  >
+                    {marqueeBasePhotos.map((src, idx) => {
+                      const isTall = idx % 2 === 1;
+                      return (
+                        <div
+                          key={`${trackIdx}-${idx}-${src}`}
+                          className={`shrink-0 w-64 sm:w-72 rounded-2xl overflow-hidden shadow-sm bg-white ${
+                            isTall ? 'h-56 sm:h-64' : 'h-48 sm:h-52'
+                          }`}
+                        >
+                          <img
+                            src={src}
+                            alt="ZINMATT Foundation volunteer action"
+                            loading="eager"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             </div>
           </section>
@@ -1261,13 +1280,14 @@ function GetInvolvedContent() {
 
       <style>{`
         @keyframes zinmatt-marquee {
-          0% { transform: translateX(0%); }
-          100% { transform: translateX(-50%); }
+          0% { transform: translate3d(0, 0, 0); }
+          100% { transform: translate3d(-50%, 0, 0); }
         }
         .animate-marquee {
           display: flex;
           width: max-content;
-          animation: zinmatt-marquee 38s linear infinite;
+          will-change: transform;
+          animation: zinmatt-marquee 42s linear infinite;
         }
       `}</style>
     </div>

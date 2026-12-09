@@ -450,10 +450,7 @@ router.get('/initiatives', async (req, res) => {
  */
 router.get('/home-config', async (req, res) => {
   try {
-    let config = await HomePageConfig.findOne();
-    if (!config) {
-      config = await HomePageConfig.create({});
-    }
+    const config = await HomePageConfig.ensureHomeConfig();
     return res.status(200).json({ success: true, config });
   } catch (error) {
     console.error('[Public Home Config Error]', error);
@@ -466,10 +463,7 @@ router.get('/home-config', async (req, res) => {
  */
 router.get('/about-config', async (req, res) => {
   try {
-    let config = await AboutPageConfig.findOne();
-    if (!config) {
-      config = await AboutPageConfig.create({});
-    }
+    const config = await AboutPageConfig.ensureAboutConfig();
     return res.status(200).json({ success: true, config });
   } catch (error) {
     console.error('[Public About Config Error]', error);
@@ -527,13 +521,7 @@ router.get('/contact-config', async (req, res) => {
  */
 const getInitiativesConfigHandler = async (req, res) => {
   try {
-    let config = await InitiativePageConfig.findOne();
-    if (!config) {
-      const allInitiatives = await Initiative.find().sort({ createdAt: 1 });
-      config = await InitiativePageConfig.create({
-        initiatives: allInitiatives,
-      });
-    }
+    const config = await InitiativePageConfig.ensureInitiativesConfig();
     return res.status(200).json({ success: true, config });
   } catch (error) {
     console.error('[Public Initiative Config Error]', error);
