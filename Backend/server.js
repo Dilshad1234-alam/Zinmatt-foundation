@@ -89,7 +89,6 @@ app.use(morgan('dev'));
 
 // 2. CORS configuration (permits credentials from local & Hostinger client origins)
 app.use(cors(corsOptions));
-app.options('*', cors(corsOptions));
 
 // 3. Body & Cookie Parsing
 app.use(express.json({ limit: '10mb' }));
@@ -134,8 +133,8 @@ app.get('/api/health', (req, res) => {
 const frontendDistPath = path.resolve(__dirname, '../frontend/dist');
 app.use(express.static(frontendDistPath));
 
-app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api')) return next();
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
   return res.sendFile(path.join(frontendDistPath, 'index.html'));
 });
 
@@ -156,14 +155,9 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Async server initialization
-async function startServer() {
+// Async server initialization (bind HTTP port immediately; connect MongoDB non-blocking)
+function startServer() {
   console.log('[Server] Initializing ZINMATT Foundation Backend...');
-  try {
-    await connectDB();
-  } catch (err) {
-    console.warn(`[Server] Initial MongoDB connection not ready yet: ${err.message}. Auto-reconnect active.`);
-  }
 
   const server = app.listen(PORT, () => {
     console.log(`[Server] ZINMATT Foundation Backend running on http://localhost:${PORT}`);
@@ -171,9 +165,13 @@ async function startServer() {
     console.log(`[Server] Allowed CORS Origins: ${Array.from(allowedOrigins).join(', ')}`);
   });
 
+  connectDB().catch((err) => {
+    console.warn(`[Server] Initial MongoDB connection not ready yet: ${err.message}. Auto-reconnect active.`);
+  });
+
   return server;
 }
 
-const server = startServer();
+startServer();
 
 export default app;
