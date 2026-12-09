@@ -18,7 +18,64 @@ import publicRoutes from './routes/publicRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+
+/**
+ * Build allowed CORS origins from FRONTEND_URL, CLIENT_URL, and ALLOWED_ORIGINS,
+ * expanding both bare apex and www. HTTPS variants alongside local dev ports.
+ */
+const buildAllowedOrigins = () => {
+  const origins = new Set([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:3000',
+  ]);
+
+  const rawEntries = [
+    process.env.FRONTEND_URL,
+    process.env.CLIENT_URL,
+    ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : []),
+  ]
+    .map((entry) => (typeof entry === 'string' ? entry.trim().replace(/\/+$/, '') : ''))
+    .filter(Boolean);
+
+  rawEntries.forEach((entry) => {
+    origins.add(entry);
+    try {
+      const normalized = /^https?:\/\//i.test(entry) ? entry : `https://${entry}`;
+      const parsed = new URL(normalized);
+      origins.add(parsed.origin);
+
+      const host = parsed.hostname;
+      if (host && host !== 'localhost' && host !== '127.0.0.1') {
+        const bareHost = host.replace(/^www\./i, '');
+        const portSuffix = parsed.port ? `:${parsed.port}` : '';
+        origins.add(`https://${bareHost}${portSuffix}`);
+        origins.add(`https://www.${bareHost}${portSuffix}`);
+      }
+    } catch {
+      // Ignore malformed origin string
+    }
+  });
+
+  return origins;
+};
+
+const allowedOrigins = buildAllowedOrigins();
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow non-browser requests (mobile apps, curl, Postman, server-to-server)
+    if (!origin) return callback(null, true);
+    const normalizedOrigin = origin.replace(/\/+$/, '');
+    if (allowedOrigins.has(normalizedOrigin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS policy blocked origin: ${origin}`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
 
 // 1. Security & Logging Middlewares
 app.use(
@@ -30,29 +87,9 @@ app.use(
 
 app.use(morgan('dev'));
 
-// 2. CORS configuration (permits credentials from client)
-const allowedOrigins = [
-  CLIENT_URL,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:3000',
-];
-
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, or Postman)
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(null, true); // Dev-friendly fallback
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-  })
-);
+// 2. CORS configuration (permits credentials from local & Hostinger client origins)
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // 3. Body & Cookie Parsing
 app.use(express.json({ limit: '10mb' }));
@@ -131,7 +168,7 @@ async function startServer() {
   const server = app.listen(PORT, () => {
     console.log(`[Server] ZINMATT Foundation Backend running on http://localhost:${PORT}`);
     console.log(`[Server] Mode: ${process.env.NODE_ENV || 'development'}`);
-    console.log(`[Server] Allowed Client Origin: ${CLIENT_URL}`);
+    console.log(`[Server] Allowed CORS Origins: ${Array.from(allowedOrigins).join(', ')}`);
   });
 
   return server;

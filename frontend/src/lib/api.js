@@ -2,11 +2,11 @@
  * Centralized API Client for ZINMATT Foundation
  * Automatically includes credentials for cookies and handles API Base URL.
  */
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+import { API_BASE_URL } from '../config/api';
 
 class ApiClient {
   constructor(baseUrl) {
-    this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.baseUrl = String(baseUrl || '').replace(/\/+$/, '');
   }
 
   getAuthToken() {
@@ -32,7 +32,8 @@ class ApiClient {
   }
 
   async request(endpoint, options = {}) {
-    const url = endpoint.startsWith('http') ? endpoint : `${this.baseUrl}${endpoint}`;
+    const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const url = endpoint.startsWith('http') ? endpoint : `${this.baseUrl}${cleanEndpoint}`;
     const token = this.getAuthToken();
 
     const headers = {
@@ -102,5 +103,6 @@ class ApiClient {
   }
 }
 
-export const api = new ApiClient(BASE_URL);
+export { API_BASE_URL };
+export const api = new ApiClient(API_BASE_URL);
 export default api;
