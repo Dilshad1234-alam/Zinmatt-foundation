@@ -12,6 +12,7 @@ import AdminHomeTab from './AdminHomeTab';
 import AdminAboutUsTab from './AdminAboutUsTab';
 import AdminInitiativesTab from './AdminInitiativesTab';
 import AdminImpactTab from './AdminImpactTab';
+import NotificationBell from '../../components/admin/NotificationBell';
 import AppErrorBoundary from '../../components/ui/AppErrorBoundary';
 import { DeleteConfirmProvider, useDeleteConfirm } from '../../components/ui/DeleteConfirmModal';
 
@@ -2643,14 +2644,11 @@ function AdminDashboardContent() {
                 />
               </div>
 
-              <button
-                onClick={() => showToast(`${stats.unreadEnquiries ?? 0} unread enquiries awaiting review`)}
-                className="relative p-2.5 rounded-xl border border-[#EEEEEE] bg-white text-[#242424] hover:bg-[#FFF9F5] transition-colors"
-                title="Notifications"
-              >
-                <Bell className="w-4 h-4" />
-                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#FB7336] ring-2 ring-white" />
-              </button>
+              <NotificationBell
+                donations={donations}
+                records={records}
+                setActiveNav={setActiveNav}
+              />
 
               <button
                 onClick={() => setIsNewUpdateModalOpen(true)}
@@ -2694,6 +2692,7 @@ function AdminDashboardContent() {
             <AdminDonationsTab
               donationFilter={donationFilter}
               setDonationFilter={setDonationFilter}
+              donations={donations}
               filteredDonations={filteredDonations}
               toggleDonationStatus={toggleDonationStatus}
               handleDeleteDonation={handleDeleteDonation}

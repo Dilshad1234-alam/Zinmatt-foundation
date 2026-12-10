@@ -4,8 +4,7 @@ import {
   TrendingUp,
   Heart,
   Mail,
-  Camera,
-  Check,
+  IndianRupee,
   Eye,
   CheckCircle2,
   CornerDownLeft,
@@ -13,12 +12,42 @@ import {
 
 export default function DashboardOverviewTab({
   stats = {},
+  donations = [],
+  setActiveNav,
   filteredRecords = [],
   activeFilter = 'all',
   setActiveFilter,
   setSelectedRecord,
   toggleRecordStatus,
 }) {
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  const currentMonthLabel = now.toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+  });
+
+  const paidDonations = Array.isArray(donations)
+    ? donations.filter((d) => {
+        const st = String(d?.status || '').toLowerCase();
+        return st === 'paid' || st === 'verified';
+      })
+    : [];
+
+  const totalDonationsAmount = paidDonations.reduce(
+    (sum, d) => sum + Number(d?.amount || 0),
+    0
+  );
+
+  const currentMonthDonationsAmount = paidDonations.reduce((sum, d) => {
+    if (!d?.createdAt) return sum;
+    const dt = new Date(d.createdAt);
+    if (dt.getMonth() === currentMonth && dt.getFullYear() === currentYear) {
+      return sum + Number(d?.amount || 0);
+    }
+    return sum;
+  }, 0);
   return (
     <>
       {/* 1. 4-Column KPI Summary Cards */}
@@ -92,25 +121,38 @@ export default function DashboardOverviewTab({
           </div>
         </div>
 
-        {/* KPI 4: Gallery Moments */}
-        <div className="bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:-translate-y-1 transition-all duration-300">
+        {/* KPI 4: Total Donations */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setActiveNav?.('donations')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setActiveNav?.('donations');
+            }
+          }}
+          className="bg-[#FFFFFF] rounded-2xl border border-[#EEEEEE] p-5 sm:p-6 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:-translate-y-1 transition-all duration-300 cursor-pointer"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs sm:text-sm font-medium text-[#666666]">
-              Gallery Moments
+              Total Donations
             </span>
             <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#FB7336] to-[#FCC241] flex items-center justify-center text-[#242424] shadow-sm">
-              <Camera className="w-5 h-5 stroke-[2.2]" />
+              <IndianRupee className="w-5 h-5 stroke-[2.2]" />
             </div>
           </div>
           <div className="mt-3">
             <span className="font-['Arial',_Helvetica,_sans-serif] font-black text-2xl sm:text-3xl text-[#242424]">
-              {stats.galleryMoments ?? 0}
+              ₹{totalDonationsAmount.toLocaleString('en-IN')}
             </span>
           </div>
           <div className="mt-2.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563] text-[11px] font-semibold">
-              <Check className="w-3 h-3 text-[#1B8044]" />
-              <span>Published</span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF0E8] text-[#FB7336] text-[11px] font-semibold">
+              <TrendingUp className="w-3 h-3" />
+              <span>
+                {currentMonthLabel}: ₹{currentMonthDonationsAmount.toLocaleString('en-IN')}
+              </span>
             </span>
           </div>
         </div>

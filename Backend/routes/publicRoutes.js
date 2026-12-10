@@ -13,6 +13,7 @@ import GetInvolvedConfig, { ensureGetInvolvedConfig } from '../models/GetInvolve
 import ContactPageConfig from '../models/ContactPageConfig.js';
 import InitiativePageConfig from '../models/InitiativePageConfig.js';
 import GalleryPageConfig from '../models/GalleryPageConfig.js';
+import { sendDonationReceiptEmail } from '../utils/emailReceipt.js';
 
 const router = express.Router();
 
@@ -134,10 +135,10 @@ router.post('/donations/create-order', async (req, res) => {
 });
 
 /**
- * POST /api/donations/verify-payment
- * Verifies Razorpay HMAC SHA256 signature and marks Donation as paid
+ * POST /api/donations/verify-payment & POST /api/donations/verify
+ * Verifies Razorpay HMAC SHA256 signature, marks Donation as paid, and sends receipt email non-blockingly
  */
-router.post('/donations/verify-payment', async (req, res) => {
+const verifyDonationPaymentHandler = async (req, res) => {
   try {
     const {
       razorpay_order_id,
@@ -207,6 +208,13 @@ router.post('/donations/verify-payment', async (req, res) => {
       });
     }
 
+    // Non-blocking donation receipt email wrapped in try/catch
+    try {
+      void sendDonationReceiptEmail(donation);
+    } catch (emailErr) {
+      console.warn('[Donation Receipt Dispatch Warning]', emailErr?.message || emailErr);
+    }
+
     return res.status(200).json({
       success: true,
       donation,
@@ -218,7 +226,10 @@ router.post('/donations/verify-payment', async (req, res) => {
       message: error.message || 'Payment verification failed',
     });
   }
-});
+};
+
+router.post('/donations/verify-payment', verifyDonationPaymentHandler);
+router.post('/donations/verify', verifyDonationPaymentHandler);
 
 /**
  * POST /api/donations
